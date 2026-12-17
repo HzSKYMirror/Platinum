@@ -216,30 +216,35 @@ def _fix_broken_listen_items(raw: str) -> str:
 			if stripped and cur_indent <= block_indent and not stripped.startswith("-"):
 				break
 			sm = _SEQ_SCALAR_RE.match(cur)
-			if sm and not sm.group(2).endswith(":") and ":" not in sm.group(2):
-				# 收集紧随其后的属性行（缩进更深、形如 key:）
+			nxt = lines[i + 1] if i + 1 < n else ""
+			nxt_stripped = nxt.strip()
+			nxt_indent = len(nxt) - len(nxt.lstrip())
+			# 仅当「裸标量列表项」的下一条紧跟着同级的 name/属性行时才判定为误写（避免空行误触发）
+			if (
+				sm
+				and not sm.group(2).endswith(":")
+				and ":" not in sm.group(2)
+				and nxt_stripped
+				and nxt_indent > cur_indent
+				and not nxt_stripped.startswith("-")
+				and _PROP_LINE_RE.match(nxt)
+			):
 				j = i + 1
 				count = 0
 				while j < n:
 					p = lines[j]
 					ps = p.strip()
 					p_indent = len(p) - len(p.lstrip())
-					if not ps:
-						count += 1
-						j += 1
-						continue
-					if p_indent > cur_indent and not ps.startswith("-") and _PROP_LINE_RE.match(p):
+					if ps and p_indent > cur_indent and not ps.startswith("-") and _PROP_LINE_RE.match(p):
 						count += 1
 						j += 1
 						continue
 					break
-				if count:
-					out.append(f"{sm.group(1)}- {sm.group(2)}:")
-					for k in range(i + 1, i + 1 + count):
-						pl = lines[k]
-						out.append(("  " + pl) if pl.strip() else pl)
-					i = i + 1 + count
-					continue
+				out.append(f"{sm.group(1)}- {sm.group(2)}:")
+				for k in range(i + 1, i + 1 + count):
+					out.append("  " + lines[k])
+				i = i + 1 + count
+				continue
 			out.append(cur)
 			i += 1
 	return "\n".join(out) + ("\n" if raw.endswith("\n") else "")

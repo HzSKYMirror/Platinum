@@ -42,10 +42,6 @@ class Bridge:
 				pass
 			self.client = None
 
-	def restart(self) -> None:
-		self.stop()
-		self.start()
-
 	def _new_client(self) -> SatoriClient:
 		return SatoriClient(self.cfg.satori, self.on_satori_event, self.server.logger)
 
@@ -167,7 +163,8 @@ class Bridge:
 		if not info.is_player:
 			return
 		content = info.content or ""
-		if not content or content.startswith("/"):
+		# 过滤命令：/开头(MC命令) 与 !!开头(MCDR命令)都不转发到群
+		if not content or content.startswith("/") or content.startswith("!!"):
 			return
 		player = info.player or "?"
 		if self._is_filtered(content):
@@ -252,19 +249,3 @@ class Bridge:
 			return list(api.get_player_list() or [])
 		except Exception:
 			return []
-
-	# ================= 命令用 =================
-	def status_text(self) -> str:
-		c = self.client
-		stat = "已连接" if (c is not None and c.connected) else "未连接"
-		if c is not None and getattr(c, "reconnect_exhausted", False):
-			stat = "重连已停止（需重启插件）"
-		me = f"{c.platform}/{c.self_id}" if c is not None else "?"
-		return "\n".join([
-			"§b[Platinum] §r运行状态",
-			f"§7服务端: §f{getattr(c, 'http_base', '?') if c is not None else '?'}",
-			f"§7连接: §f{stat}",
-			f"§7平台/账号: §f{me}",
-			f"§7转发群(游戏->群): §f{len(self.cfg.forward_groups)} 个 §7监听群(群->游戏): §f{len(self.cfg.listen_groups)} 个",
-			f"§7在线玩家: §f{len(self._online_players())} 人",
-		])

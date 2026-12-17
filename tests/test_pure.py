@@ -142,6 +142,35 @@ def test_fix_broken_listen_items():
 	)
 	assert cfgmod._fix_broken_listen_items(ok) == ok
 
+	# 空行分隔的多个裸群ID 不应被误改（避免把标量项变成 mapping）
+	items_blank = 'listen_groups:\n  - "111"\n\n  - "222"\n'
+	assert cfgmod._fix_broken_listen_items(items_blank) == items_blank
+
+
+def test_info_command_filter():
+	# 玩家聊天里的 / 命令与 !! MCDR 命令不应转发到群
+	from types import SimpleNamespace
+	from platinum.bridge import Bridge
+
+	cfgmod.config.enabled = True
+	cfgmod.config.forward_game_to_group = True
+	cfgmod.config.filter_words = []
+	cfgmod.config.format.game_to_group = "<{player}> {message}"
+
+	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
+	bridge = Bridge(SimpleNamespace(logger=fake_logger))
+	sent = []
+	bridge._send_to_forward_groups = lambda text: sent.append(text)
+
+	def info(content, is_player=True):
+		return SimpleNamespace(is_player=is_player, content=content, player="Alice")
+
+	bridge.on_info(bridge.server, info("!!MCDR reload"))   # MCDR 命令 -> 跳过
+	bridge.on_info(bridge.server, info("/tp Alice 0 0"))   # MC 命令 -> 跳过
+	bridge.on_info(bridge.server, info("hello world"))     # 普通聊天 -> 转发
+	bridge.on_info(bridge.server, info("hi from server", is_player=False))  # 非玩家 -> 跳过
+	assert sent == ["<Alice> hello world"], sent
+
 
 def test_event_signatures():
 	# 事件回调参数必须与 MCDR 派发一致：PLAYER_LEFT 只派发 (player,)，
@@ -167,5 +196,6 @@ if __name__ == "__main__":
 	test_group_coercion()
 	test_listen_group_names()
 	test_fix_broken_listen_items()
+	test_info_command_filter()
 	test_event_signatures()
 	print("all pure tests passed")
