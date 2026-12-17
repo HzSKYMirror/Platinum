@@ -121,14 +121,14 @@ forward_death: true           # 玩家死亡 -> 群
 # ===== 群设置（监听群、转发群可分别设置）=====
 # 游戏 -> 群：转发目标群，可多个。
 #   QQ 官方机器人填 group_openid（哈希，如 FDEE23093075EAC19160F1E8378E61CD）；普通群填群号（数字加引号）
-forward_groups: []
+forward_groups:
 #  - "123456789"
 #  - FDEE23093075EAC19160F1E8378E61CD
 #
 # 群 -> 游戏：监听的群，可多个。每个群可在群 ID 下一级用 name 自定义群显示名（显示在游戏里的 [群名]）；
 #   不写 name 则自动向 Satori 查询真实群名并缓存。
 #   格式：- 群ID:  然后换行、缩进写 name: "自定义群名"
-listen_groups: []
+listen_groups:
 #  - FDEE23093075EAC19160F1E8378E61CD:
 #      name: "云镜之端"
 #  - "987654321"          # 不需要自定义名字时，直接写群 ID 即可
@@ -179,6 +179,24 @@ def _load_yaml(text: str):
 _LISTEN_BLOCK_RE = re.compile(r"^(\s*)listen_groups\s*:\s*$")
 _SEQ_SCALAR_RE = re.compile(r"^(\s*)-\s+(\S.*?)\s*$")
 _PROP_LINE_RE = re.compile(r"^\s+[A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*\s*:")
+_EMPTY_FLOW_KEY_RE = re.compile(r"^(\s*)(listen_groups|forward_groups)\s*:\s*\[\]\s*(?:#.*)?$")
+
+
+def _fix_empty_flow_before_block(raw: str) -> str:
+	"""把 ``listen_groups: []`` / ``forward_groups: []`` 规范化成块写法 ``listen_groups:`` / ``forward_groups:``。
+
+	原因：``xxx: []`` 后面再接块列表项属非法 YAML；且用户偏好不再使用 ``[]`` 写法。
+	这里统一去掉这两个键上的空 ``[]``（保留其它内容），使其成为空块 / 后续可接 ``- `` 列表项。
+	"""
+	lines = raw.splitlines()
+	out: List[str] = []
+	for line in lines:
+		m = _EMPTY_FLOW_KEY_RE.match(line)
+		if m:
+			out.append(f"{m.group(1)}{m.group(2)}:")
+			continue
+		out.append(line)
+	return "\n".join(out) + ("\n" if raw.endswith("\n") else "")
 
 
 def _fix_broken_listen_items(raw: str) -> str:
@@ -267,18 +285,24 @@ def load_config(server: PluginServerInterface) -> Config:
 	# 自动补齐缺失字段（保留原文件已有注释与取值）
 	try:
 		raw = path.read_text(encoding="utf-8")
-		# 兼容 `- 群ID` 后换行写 `name:` 的非法写法：修正为合法 YAML 并写回
-		fixed = _fix_broken_listen_items(raw)
+		# 兼容两种常见误写并修正为合法 YAML：
+		# 1) `listen_groups: []` 后接块列表项  2) `- 群ID` 后换行写 `name:`（缺冒号）
+		fixed = _fix_broken_listen_items(_fix_empty_flow_before_block(raw))
 		if fixed != raw:
 			path.write_text(fixed, encoding="utf-8")
 			raw = fixed
-			server.logger.info("[Platinum] 已修正 listen_groups 的 name 写法（补全群ID后的冒号）")
+			server.logger.info("[Platinum] 已修正 group 列表写法（去空[]/补群ID冒号）")
 		_fill_missing_into_file(path, raw, server)
 	except Exception as e:
 		server.logger.warning(f"[Platinum] 补齐配置字段失败(忽略): {e}")
 
 	try:
 		data = _load_yaml(path.read_text(encoding="utf-8")) or {}
+		if isinstance(data, dict):
+			# 空块写法 `forward_groups:` / `listen_groups:` 解析为 None，归一成空列表
+			for _k in ("forward_groups", "listen_groups"):
+				if data.get(_k) is None:
+					data[_k] = []
 		# 兼容旧字段 debug_events -> debug
 		if isinstance(data, dict) and "debug_events" in data:
 			if "debug" not in data:

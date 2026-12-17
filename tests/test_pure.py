@@ -71,6 +71,9 @@ def test_new_defaults():
 	assert data["format"]["join"] == "🟢 {player} 加入了艾欧尼亚"
 	assert data["format"]["leave"] == "🔴 {player} 转投了诺克萨斯"
 	assert data["filter_words"] == ["fuck", "操", "shit", "台湾"]
+	# 默认模板不再使用 [] 写法（改用空块写法）
+	assert "forward_groups: []" not in text
+	assert "listen_groups: []" not in text
 
 	# apply_config 强制固定项，即使旧配置里写成相反也忽略
 	cfg = cfgmod.Config.deserialize({
@@ -147,6 +150,27 @@ def test_fix_broken_listen_items():
 	assert cfgmod._fix_broken_listen_items(items_blank) == items_blank
 
 
+def test_fix_empty_flow_before_block():
+	# `listen_groups: []` 后又跟块列表项 -> 非法 YAML，应自动去掉 []
+	raw = (
+		"listen_groups: []\n"
+		"  - FDEE23093075EAC19160F1E8378E61CD:\n"
+		"      name: \"云镜之端\"\n"
+		"forward_groups: []\n"
+		"group_to_game_prefix: \"\"\n"
+	)
+	fixed = cfgmod._fix_empty_flow_before_block(raw)
+	data = cfgmod._load_yaml(fixed)  # 修正后必须能解析
+	ids, names = cfgmod._split_groups(data["listen_groups"])
+	assert ids == ["FDEE23093075EAC19160F1E8378E61CD"], ids
+	assert names == {"FDEE23093075EAC19160F1E8378E61CD": "云镜之端"}
+	# forward_groups 本就没有块项，去掉 [] 后为空（None）
+	assert data["forward_groups"] in (None, [])
+	# 即使 `forward_groups: []` 后面没有块项，也应把 [] 去掉（改为空块写法）
+	raw2 = "forward_groups: []\ngroup_to_game_prefix: \"\"\n"
+	assert cfgmod._fix_empty_flow_before_block(raw2) == "forward_groups:\ngroup_to_game_prefix: \"\"\n"
+
+
 def test_info_command_filter():
 	# 玩家聊天里的 / 命令与 !! MCDR 命令不应转发到群
 	from types import SimpleNamespace
@@ -196,6 +220,7 @@ if __name__ == "__main__":
 	test_group_coercion()
 	test_listen_group_names()
 	test_fix_broken_listen_items()
+	test_fix_empty_flow_before_block()
 	test_info_command_filter()
 	test_event_signatures()
 	print("all pure tests passed")
