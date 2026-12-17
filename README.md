@@ -2,12 +2,12 @@
 
 简体中文 | [English](README.en.md)
 
-MCDReforged 插件：**群服互联**。基于 **Satori 协议**，插件**只作为客户端**连接 Satori 服务端，
+MCDReforged 插件：**群服互联**。基于 **Satori 协议**，
 在 Minecraft 服务器与群聊之间双向转发消息。
 
 ## 功能
 
-- 仅 Satori 协议，插件只作为客户端（WebSocket `/v1/events` 收事件，HTTP `/v1/message.create` 发消息）
+- 基于 Satori 协议（WebSocket `/v1/events` 收事件，HTTP `/v1/message.create` 发消息）
 - 游戏 → 群：玩家聊天、玩家加入、玩家离开、玩家死亡（死亡事件依赖 `mg_events`）
 - 群 → 游戏：群消息转发进服务器（可要求以指定前缀开头才转发）
 - 过滤词：命中任一关键词的消息不转发（双向，固定忽略大小写）

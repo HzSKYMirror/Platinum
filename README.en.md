@@ -2,12 +2,12 @@
 
 [简体中文](README.md) | English
 
-A **MCDReforged** plugin for **bridging Minecraft chat and group chats**. It speaks the **Satori protocol**
-and acts **only as a client**, forwarding messages both ways between the Minecraft server and group chats.
+A **MCDReforged** plugin for **bridging Minecraft chat and group chats**. It speaks the **Satori protocol**,
+forwarding messages both ways between the Minecraft server and group chats.
 
 ## Features
 
-- Satori only, client only (WebSocket `/v1/events` for events, HTTP `/v1/message.create` for sending)
+- Satori protocol (WebSocket `/v1/events` for events, HTTP `/v1/message.create` for sending)
 - Game → Group: player chat, join, leave, death (death event requires `mg_events`)
 - Group → Game: forward group messages into the server (optionally require a prefix)
 - Filter words: messages containing any keyword are not forwarded (both directions, case-insensitive by default)
