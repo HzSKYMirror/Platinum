@@ -182,7 +182,7 @@ class Bridge:
 		out = utils.render(self.cfg.format.join, {"player": player, "message": player})
 		self._send_to_forward_groups(out)
 
-	def on_player_left(self, server: PluginServerInterface, player: str, info: Info) -> None:
+	def on_player_left(self, server: PluginServerInterface, player: str) -> None:
 		if not self.cfg.enabled or not self.cfg.forward_leave:
 			return
 		out = utils.render(self.cfg.format.leave, {"player": player, "message": player})

@@ -143,6 +143,23 @@ def test_fix_broken_listen_items():
 	assert cfgmod._fix_broken_listen_items(ok) == ok
 
 
+def test_event_signatures():
+	# 事件回调参数必须与 MCDR 派发一致：PLAYER_LEFT 只派发 (player,)，
+	# 即回调 (server, player)，没有 info；PLAYER_JOINED 才带 info。
+	import inspect
+	from platinum.bridge import Bridge
+
+	def arity(fn):
+		params = list(inspect.signature(fn).parameters.values())
+		# 去掉 self
+		return len([p for p in params if p.name != "self"])
+
+	assert arity(Bridge.on_info) == 2            # (server, info)
+	assert arity(Bridge.on_player_joined) == 3   # (server, player, info)
+	assert arity(Bridge.on_player_left) == 2      # (server, player)  <-- 关键
+	assert arity(Bridge.on_player_death) == 4     # (server, player, event, content)
+
+
 if __name__ == "__main__":
 	test_utils()
 	test_default_yaml()
@@ -150,4 +167,5 @@ if __name__ == "__main__":
 	test_group_coercion()
 	test_listen_group_names()
 	test_fix_broken_listen_items()
+	test_event_signatures()
 	print("all pure tests passed")
