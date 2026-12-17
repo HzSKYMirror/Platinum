@@ -3,8 +3,8 @@
 	"version": "26.12.18",
 	"name": "Platinum",
 	"description": {
-		"zh_cn": "铂 — 群服互联：基于 Satori 协议（仅客户端）在 Minecraft 服务器与群聊之间双向转发消息，支持过滤词、消息格式、转发前缀、多群分别监听/转发。",
-		"en_us": "Platinum - bridge Minecraft server chat and Satori-based group chats (client only): bidirectional forwarding with filters, formats, required prefix and per-group listen/forward settings."
+		"zh_cn": "铂 — 群服互联：基于 Satori 协议在 Minecraft 服务器与群聊之间双向转发消息，支持过滤词、消息格式、转发前缀、多群分别监听/转发。",
+		"en_us": "Platinum - bridge Minecraft server chat and Satori-based group chats: bidirectional forwarding with filters, formats, required prefix and per-group listen/forward settings."
 	},
 	"author": [
 		"云镜之端"

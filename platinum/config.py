@@ -87,7 +87,7 @@ class Config(Serializable):
 
 
 _DEFAULT_YAML_TEMPLATE = """# Platinum（铂）配置文件 —— 群服互联
-# 基于 Satori 协议（本插件仅作为客户端连接 Satori 服务端）
+# 基于 Satori 协议
 # 修改后执行: !!MCDR reload plugin  生效
 # 依赖前置插件: mg_events（死亡事件）、online_player_api（判断在线玩家）
 
