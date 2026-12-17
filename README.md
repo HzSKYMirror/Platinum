@@ -1,0 +1,132 @@
+# Platinum（铂）
+
+简体中文 | [English](README.en.md)
+
+MCDReforged 插件：**群服互联**。基于 **Satori 协议**，插件**只作为客户端**连接 Satori 服务端，
+在 Minecraft 服务器与群聊之间双向转发消息。
+
+## 功能
+
+- 仅 Satori 协议，插件只作为客户端（WebSocket `/v1/events` 收事件，HTTP `/v1/message.create` 发消息）
+- 游戏 → 群：玩家聊天、玩家加入、玩家离开、玩家死亡（死亡事件依赖 `mg_events`）
+- 群 → 游戏：群消息转发进服务器（可要求以指定前缀开头才转发）
+- 过滤词：命中任一关键词的消息不转发（双向，固定忽略大小写）
+- 消息格式：可自定义各方向 / 各事件的模板
+- 多群：转发群（游戏→群）与监听群（群→游戏）可分别设置，各自支持多个
+- 监听群可自定义群显示名（`name`），游戏内 `[群名]` 更清晰
+- 仅当有玩家在线时才把群消息转发进游戏（依赖 `online_player_api`）
+- 断线自动重连，可限制最大重连次数，避免无谓的资源消耗
+
+## 开发测试致谢
+
+本插件开发与联调所使用的 Satori 服务端由 **[linyuchen/llbot](https://github.com/linyuchen/llbot)** 提供。
+
+## 前置依赖
+
+在 MCDR 的插件目录安装以下插件（可在 MCDR 控制台执行 `!!MCDR plugin install <id>`）：
+
+- `mg_events`：提供玩家死亡事件 `PlayerDeathEvent`
+- `online_player_api`：提供在线玩家查询 `get_player_list()`
+
+另需 Python 依赖：
+
+```bash
+pip install websocket-client
+```
+
+> `requests` 由 MCDReforged 自带，无需单独安装。
+
+## 安装
+
+把打包好的 `Platinum-<version>.mcdr` 放入 MCDR 的 `plugins/` 目录，执行 `!!MCDR reload plugin`。
+首次加载会在 `config/platinum/config.yml` 生成带注释的默认配置。
+
+## 连接参数（Satori）
+
+| 字段 | 说明 |
+| --- | --- |
+| `satori.host` / `satori.port` | Satori 服务端地址，默认 `127.0.0.1:5600` |
+| `satori.token` | 访问令牌（`Authorization: Bearer <token>`），明文写在 `config.yml`；默认留空，留空则回退环境变量 `PLATINUM_SATORI_TOKEN` |
+| `satori.platform` | 机器人所在平台（如 `qq`），留空则自动取 READY 返回的第一个登录 |
+| `satori.self_id` | 机器人自身 ID，留空同上 |
+| `satori.secure` | 是否使用 `https / wss` |
+| `satori.reconnect_min_seconds` / `reconnect_max_seconds` | 重连退避（秒），指数退避的下限 / 上限 |
+| `satori.max_reconnect_times` | 最大**连续**重连次数，默认 `10`；超过后停止重连，需重启插件才会再尝试（`<=0` 表示无限） |
+
+`token` 默认为空，请明文填入 `config.yml` 或设置环境变量 `PLATINUM_SATORI_TOKEN`；为空时插件不会发起连接。
+`platform` / `self_id` 可留空，插件会自动使用服务端 READY 返回的第一个登录账号。
+重连计数只在「连续多次连不上、从未成功建立会话」时累加；一旦成功连上过，计数会清零重新计。
+
+## 群设置
+
+- `forward_groups`：**游戏 → 群** 的转发目标，可多个
+- `listen_groups`：**群 → 游戏** 的监听来源，可多个
+
+两者可分别配置，同一个群也可以同时出现在两边。
+
+> **QQ 官方机器人** 的群 ID 是 `group_openid`（哈希，如 `FDEE23093075EAC19160F1E8378E61CD`），**不是 QQ 群号**。
+> 获取方法：把机器人拉进目标群后，在群里 @ 机器人发一条消息，打开 `debug: true`，从日志读取 `channel=...`，填入 `forward_groups` / `listen_groups`。
+
+### 群名映射（可选）
+
+不需要单独的 `group_names` 段，直接把 `name` 写在 `listen_groups` 里对应群 ID 的下一级即可；
+不写 `name` 则自动向 Satori 查询真实群名并缓存：
+
+```yaml
+listen_groups:
+  - FDEE23093075EAC19160F1E8378E61CD:
+      name: "云镜之端"
+  - "987654321"          # 不需要自定义名字时，直接写群 ID
+```
+
+也兼容内联映射 `- "FDEE...": "云镜之端"`、显式字段 `- {id: "FDEE...", name: "云镜之端"}` 与裸群 ID。
+注意群 ID 后面必须带冒号（`FDEE...:`）再换行缩进写 `name:`；若写成裸 `- FDEE...` 再换行 `name:`，
+插件会自动补冒号修正并写回文件。
+
+## 群 → 游戏 的前缀与在线判定
+
+- `group_to_game_prefix`：群消息需以该前缀开头才会转发进游戏，转发时前缀会被去掉；**默认为空**（不做前缀过滤）
+- `only_when_players_online`：为 `true` 时，服务器没有在线玩家就不把群消息转发进游戏
+
+## 过滤词与调试
+
+- `filter_words`：命中任一关键词的消息不转发（双向），默认包含 `fuck`、`操`、`shit`、`台湾`
+- 过滤**固定忽略大小写**，不提供单独开关
+- `debug`：位于配置最上方（`enabled` 之下），为 `true` 时打印收到的每条群消息的 channel/guild/发送者，便于确认群 openid
+
+## 消息格式
+
+在 `format` 下自定义，可用占位符：
+
+| 占位符 | 含义 |
+| --- | --- |
+| `{player}` | 玩家名 |
+| `{message}` | 消息内容 / 死亡文本 |
+| `{sender}` | 群昵称 |
+| `{group}` | 群号或群名 |
+
+默认：
+
+```yaml
+format:
+  game_to_group: "<{player}> {message}"
+  group_to_game: "[{group}] {sender}: {message}"
+  join: "🟢 {player} 加入了艾欧尼亚"
+  leave: "🔴 {player} 转投了诺克萨斯"
+  death: "💀 {message}"
+```
+
+## 重载配置
+
+修改 `config.yml` 后执行 `!!MCDR reload plugin platinum` 即可（本插件不注册游戏内命令）。
+
+## 说明
+
+- 玩家聊天由 MCDR `GeneralInfo` 解析（`info.is_player`），以 `/` 开头的命令不会被转发。
+- 死亡消息由 `mg_events` 按服务端语言文件匹配后派发；`death_locale` 指定使用哪种语言文本。
+- 转发前会**固定**去除 `§` 颜色符号（不可配置），昵称中的不可见控制符也会被清洗。
+- 群消息发进游戏使用服务器全体广播（`say`）。
+
+## 许可证
+
+本项目基于 [AGPL-3.0](LICENSE) 许可证开源。

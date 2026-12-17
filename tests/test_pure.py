@@ -1,0 +1,153 @@
+"""纯逻辑测试：不依赖 MCDR 运行时，直接 python3 tests/test_pure.py 运行。"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from platinum import utils
+from platinum import config as cfgmod
+from platinum.config import build_default_yaml
+
+
+def test_utils():
+	assert utils.strip_color("§6hi§r there") == "hi there"
+	assert utils.render("[{a}] {b} {x}", {"a": "A", "b": "B"}) == "[A] B {x}"
+	assert utils.strip_satori_tags("<b>hi</b> &amp; bye") == "hi & bye"
+
+	msg = {
+		"elements": [
+			{"type": "at", "attrs": {"id": "1", "name": "小明"}},
+			{"type": "text", "attrs": {"content": " 你好"}},
+			{"type": "img", "attrs": {"src": "x"}},
+		]
+	}
+	assert utils.message_to_text(msg) == "@小明 你好[图片]"
+
+	ev = {
+		"message": {
+			"channel": {"id": "222"},
+			"guild": {"id": "222", "name": "群222"},
+			"member": {"nick": "群友A", "user": {"id": "444", "name": "A"}},
+		}
+	}
+	assert utils.event_channel_id(ev) == "222"
+	assert utils.event_guild_id(ev) == "222"
+	assert utils.event_group_name(ev) == "群222"
+	assert utils.event_sender(ev) == ("群友A", "444")
+
+
+def test_default_yaml():
+	text = build_default_yaml()
+	from io import StringIO
+	from ruamel.yaml import YAML
+
+	data = YAML(typ="safe").load(StringIO(text))
+	assert data["satori"]["port"] == 5600
+	assert data["enabled"] is True
+	assert "forward_groups" in data
+	assert data["format"]["group_to_game"]
+
+
+def test_new_defaults():
+	text = build_default_yaml()
+	from io import StringIO
+	from ruamel.yaml import YAML
+
+	data = YAML(typ="safe").load(StringIO(text))
+	# debug 移到最上面（enabled 之后），旧 debug_events 不再出现
+	top_keys = list(data.keys())
+	assert top_keys[0] == "enabled"
+	assert top_keys[1] == "debug"
+	assert "debug_events" not in data
+	# 固定项不再写入配置
+	assert "strip_color_codes" not in data
+	assert "filter_case_sensitive" not in data
+	assert "group_names" not in data
+	# 新默认值
+	assert data["group_to_game_prefix"] == ""
+	assert data["satori"]["max_reconnect_times"] == 10
+	assert data["format"]["game_to_group"] == "<{player}> {message}"
+	assert data["format"]["join"] == "🟢 {player} 加入了艾欧尼亚"
+	assert data["format"]["leave"] == "🔴 {player} 转投了诺克萨斯"
+	assert data["filter_words"] == ["fuck", "操", "shit", "台湾"]
+
+	# apply_config 强制固定项，即使旧配置里写成相反也忽略
+	cfg = cfgmod.Config.deserialize({
+		"strip_color_codes": False,
+		"filter_case_sensitive": True,
+		"debug": True,
+	})
+	cfgmod.apply_config(cfg)
+	assert cfgmod.config.strip_color_codes is True
+	assert cfgmod.config.filter_case_sensitive is False
+	assert cfgmod.config.debug is True
+	assert cfgmod.config.group_to_game_prefix == ""
+
+
+def test_group_coercion():
+	# 用户把群号填成裸数字(int) 也应可用，运行时统一转字符串
+	cfg = cfgmod.Config.deserialize({"forward_groups": [123456789, "987"], "listen_groups": [42]})
+	cfgmod.apply_config(cfg)
+	assert cfgmod.config.forward_groups == ["123456789", "987"]
+	assert cfgmod.config.listen_groups == ["42"]
+	assert all(isinstance(x, str) for x in cfgmod.config.forward_groups)
+
+
+def test_listen_group_names():
+	# name 直接写在 listen_groups 每个群项下（合法嵌套写法），不再有独立 group_names 段
+	text = build_default_yaml()
+	assert "group_names" not in text
+
+	cfg = cfgmod.Config.deserialize({
+		"forward_groups": ["123"],
+		"listen_groups": [
+			{"FDEE23093075EAC19160F1E8378E61CD": {"name": "云镜之端"}},
+			"987654321",
+			{"111": "内联名"},
+			{"id": "222", "name": "显式名"},
+		],
+	})
+	cfgmod.apply_config(cfg)
+	assert cfgmod.config.listen_groups == [
+		"FDEE23093075EAC19160F1E8378E61CD", "987654321", "111", "222",
+	]
+	assert cfgmod.config.group_names == {
+		"FDEE23093075EAC19160F1E8378E61CD": "云镜之端",
+		"111": "内联名",
+		"222": "显式名",
+	}
+	assert cfgmod.config.forward_groups == ["123"]
+
+
+def test_fix_broken_listen_items():
+	# 用户误写：群ID后缺冒号，下一行缩进写 name: -> 应被自动修正为合法 YAML
+	broken = (
+		"listen_groups:\n"
+		"  - FDEE23093075EAC19160F1E8378E61CD\n"
+		"    name: 云镜之端\n"
+		"forward_groups: []\n"
+	)
+	fixed = cfgmod._fix_broken_listen_items(broken)
+	data = cfgmod._load_yaml(fixed)
+	ids, names = cfgmod._split_groups(data["listen_groups"])
+	assert ids == ["FDEE23093075EAC19160F1E8378E61CD"]
+	assert names == {"FDEE23093075EAC19160F1E8378E61CD": "云镜之端"}
+
+	# 已合法写法不应被改动
+	ok = (
+		"listen_groups:\n"
+		"  - FDEE23093075EAC19160F1E8378E61CD:\n"
+		"      name: \"云镜之端\"\n"
+	)
+	assert cfgmod._fix_broken_listen_items(ok) == ok
+
+
+if __name__ == "__main__":
+	test_utils()
+	test_default_yaml()
+	test_new_defaults()
+	test_group_coercion()
+	test_listen_group_names()
+	test_fix_broken_listen_items()
+	print("all pure tests passed")
