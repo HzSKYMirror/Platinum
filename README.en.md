@@ -5,8 +5,13 @@
 A **MCDReforged** plugin for **bridging Minecraft chat and group chats**. It speaks the **Satori protocol**,
 forwarding messages both ways between the Minecraft server and group chats.
 
+> ✅ **QQ official bots are supported.** You can connect a QQ official bot (platform `qq`, e.g. the llbot adapter) directly.
+> Its group ID is a `group_openid` hash (e.g. `FDEE23093075EAC19160F1E8378E61CD`), **not** the QQ group number.
+> QQ official group bots usually only receive messages when @mentioned; proactive sending may also be platform-limited.
+
 ## Features
 
+- ✅ **QQ official bots supported** (platform `qq`)
 - Satori protocol (WebSocket `/v1/events` for events, HTTP `/v1/message.create` for sending)
 - Game → Group: player chat, join, leave, death (death event requires `mg_events`)
 - Group → Game: forward group messages into the server (optionally require a prefix)

@@ -5,8 +5,13 @@
 MCDReforged 插件：**群服互联**。基于 **Satori 协议**，
 在 Minecraft 服务器与群聊之间双向转发消息。
 
+> ✅ **支持 QQ 官方机器人**:可直接用 QQ 官方机器人(platform `qq`,如 llbot 等适配器)接入。
+> 注意其群 ID 是 `group_openid`(哈希,如 `FDEE23093075EAC19160F1E8378E61CD`),**不是 QQ 群号**。
+> QQ 官方群机器人通常只在被 @ 时收到消息,主动发消息也可能受平台限制。
+
 ## 功能
 
+- ✅ **支持 QQ 官方机器人**(platform `qq`)
 - 基于 Satori 协议（WebSocket `/v1/events` 收事件，HTTP `/v1/message.create` 发消息）
 - 游戏 → 群：玩家聊天、玩家加入、玩家离开、玩家死亡（死亡事件依赖 `mg_events`）
 - 群 → 游戏：群消息转发进服务器（可要求以指定前缀开头才转发）
