@@ -1,6 +1,5 @@
 """Bridge：把 MCDR 侧事件与 Satori 群消息互相转发。"""
 
-import time
 from typing import List, Optional
 
 from mcdreforged.api.all import Info, PluginServerInterface
@@ -16,8 +15,6 @@ class Bridge:
 		self.cfg = config_module.config
 		self.client: Optional[SatoriClient] = None
 		self._group_name_cache = {}
-		# 死亡转发去重：某些服务端会同时输出原文与 `System chat:` 两条，避免重复转发
-		self._recent_death = {}
 
 	# ---- 生命周期 ----
 	def start(self) -> None:
@@ -188,57 +185,13 @@ class Bridge:
 		out = utils.render(self.cfg.format.leave, {"player": player, "message": player})
 		self._send_to_forward_groups(out)
 
-	def on_player_death(self, server: PluginServerInterface, player: str, event: str, content) -> None:
-		"""mg_events 的 PlayerDeathEvent: (server, player, event, content)。"""
-		if not self.cfg.enabled or not self.cfg.forward_death:
-			return
-		raw = self._pick_death_text(content)
-		text = utils.strip_color(raw) if (raw and self.cfg.strip_color_codes) else raw
-		text = text or f"{player} 死了"
-		if self.cfg.debug:
-			locales = [utils.content_item_field(i, "locale") for i in content] if isinstance(content, (list, tuple)) else []
-			self.server.logger.info(
-				f"[Platinum][debug] 收到死亡事件 player={player} key={event} "
-				f"locales={locales} text={text[:60]!r}"
-			)
-		if self._is_filtered(text):
-			if self.cfg.debug:
-				self.server.logger.info("[Platinum][debug] 死亡消息命中过滤词，跳过")
-			return
-		out = utils.render(self.cfg.format.death, {"player": player, "message": text})
-		now = time.monotonic()
-		# 清理过期记录，避免无限增长
-		for key in [k for k, ts in self._recent_death.items() if now - ts > 10.0]:
-			self._recent_death.pop(key, None)
-		last = self._recent_death.get(out)
-		if last is not None and now - last < 2.0:
-			if self.cfg.debug:
-				self.server.logger.info(f"[Platinum][debug] 疑似重复死亡消息，跳过: {out[:60]!r}")
-			return
-		self._recent_death[out] = now
-		self._send_to_forward_groups(out)
-
-	def _pick_death_text(self, content) -> Optional[str]:
-		items = content if isinstance(content, (list, tuple)) else []
-		chosen = None
-		for item in items:
-			if utils.content_item_field(item, "locale") == self.cfg.death_locale:
-				chosen = item
-				break
-		if chosen is None and items:
-			chosen = items[0]
-		if chosen is None:
-			return None
-		value = utils.content_item_field(chosen, "raw")
-		return str(value) if value else None
-
 	def _send_to_forward_groups(self, text: str) -> None:
 		if self.client is None or not text:
 			return
 		if not getattr(self.client, "connected", False):
 			# 从未成功登录（platform/self_id 未知，READY 前）则无法发送，丢弃；
 			# 但若此前已登录过（缓存了 platform/self_id），即使 WS 瞬时断连仍可走 HTTP 发送，
-			# 避免聊天/加入/离开/死亡在重连间隙被误丢。
+			# 避免聊天/加入/离开在重连间隙被误丢。
 			if not (self.client.platform and self.client.self_id):
 				if self.cfg.debug:
 					self.server.logger.info(f"[Platinum][debug] 尚未登录，丢弃 游戏->群 转发: {text[:80]!r}")

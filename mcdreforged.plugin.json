@@ -12,7 +12,6 @@
 	"link": "https://www.skymirror.top",
 	"dependencies": {
 		"mcdreforged": ">=2.6.0",
-		"mg_events": ">=1.0.0",
 		"online_player_api": ">=1.2.0"
 	},
 	"resources": []

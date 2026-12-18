@@ -44,7 +44,6 @@ class MessageFormat(Serializable):
 	group_to_game: str = "[{group}] {sender}: {message}"
 	join: str = "🟢 {player} 加入了艾欧尼亚"
 	leave: str = "🔴 {player} 转投了诺克萨斯"
-	death: str = "💀 {message}"
 
 
 class Config(Serializable):
@@ -58,7 +57,6 @@ class Config(Serializable):
 	forward_group_to_game: bool = True
 	forward_join: bool = True
 	forward_leave: bool = True
-	forward_death: bool = True
 
 	# 群设置：forward_groups=游戏->群目标；listen_groups=群->游戏来源，可分别设置
 	# 用 List[Any] 以兼容用户填裸数字群号（如 123456789），运行时统一转字符串
@@ -83,13 +81,12 @@ class Config(Serializable):
 
 	# 固定为 true，转发前始终去除 Minecraft § 颜色符号（不再对外暴露配置项）
 	strip_color_codes: bool = True
-	death_locale: str = "zh_cn"
 
 
 _DEFAULT_YAML_TEMPLATE = """# Platinum（铂）配置文件 —— 群服互联
 # 基于 Satori 协议
 # 修改后执行: !!MCDR reload plugin  生效
-# 依赖前置插件: mg_events（死亡事件）、online_player_api（判断在线玩家）
+# 依赖前置插件: online_player_api（判断在线玩家）
 
 enabled: true
 debug: false          # 调试：打印收到的每条群消息的 channel/guild/发送者（确认群 openid 用）
@@ -116,7 +113,6 @@ forward_game_to_group: true   # 游戏内玩家聊天 -> 群
 forward_group_to_game: true   # 群消息 -> 游戏
 forward_join: true            # 玩家加入 -> 群
 forward_leave: true           # 玩家离开 -> 群
-forward_death: true           # 玩家死亡 -> 群
 
 # ===== 群设置（监听群、转发群可分别设置）=====
 # 游戏 -> 群：转发目标群，可多个。
@@ -154,10 +150,6 @@ format:
   group_to_game: "[{group}] {sender}: {message}"
   join: "🟢 {player} 加入了艾欧尼亚"
   leave: "🔴 {player} 转投了诺克萨斯"
-  death: "💀 {message}"
-
-# ===== 其它 =====
-death_locale: "zh_cn"     # 使用 mg_events 死亡消息的语言（en_us / zh_cn ...）
 """
 
 
@@ -353,11 +345,15 @@ def _fill_missing_into_file(path: Path, raw: str, server: PluginServerInterface)
 			root["debug"] = root.get("debug_events")
 		del root["debug_events"]
 		migrated = True
-	# 移除已固定/废弃的配置项（strip_color_codes 固定 true、filter_case_sensitive 固定忽略大小写）
-	for obsolete in ("strip_color_codes", "filter_case_sensitive"):
+	# 移除已固定/废弃的配置项（strip_color_codes 固定 true、filter_case_sensitive 固定忽略大小写、
+	# 死亡转发功能已下线：forward_death / death_locale / death_patterns / format.death）
+	for obsolete in ("strip_color_codes", "filter_case_sensitive", "forward_death", "death_locale", "death_patterns"):
 		if obsolete in root:
 			del root[obsolete]
 			migrated = True
+	if isinstance(root.get("format"), dict) and "death" in root["format"]:
+		del root["format"]["death"]
+		migrated = True
 	# filter_words 为空（用户从未自定义）时填入新默认关键词
 	if "filter_words" in root and isinstance(root["filter_words"], (list, tuple)) and len(root["filter_words"]) == 0:
 		root["filter_words"] = list(Config().filter_words)
@@ -503,7 +499,6 @@ def apply_config(new: Config) -> None:
 	config.forward_group_to_game = bool(new.forward_group_to_game)
 	config.forward_join = bool(new.forward_join)
 	config.forward_leave = bool(new.forward_leave)
-	config.forward_death = bool(new.forward_death)
 
 	# 群列表：forward_groups 只取群ID；listen_groups 同时解析出每个群的 name
 	fwd_ids, _ = _split_groups(new.forward_groups)
@@ -527,9 +522,7 @@ def apply_config(new: Config) -> None:
 	f.group_to_game = nf.group_to_game
 	f.join = nf.join
 	f.leave = nf.leave
-	f.death = nf.death
 
 	# 固定去除 § 颜色符号
 	config.strip_color_codes = True
-	config.death_locale = new.death_locale or "zh_cn"
 	config.debug = bool(new.debug)

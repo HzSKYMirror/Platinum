@@ -12,7 +12,7 @@ MCDReforged 插件：基于**Satori协议的群服互联**，协议适配的平�
 
 - ✅ **支持 QQ 官方机器人**(platform `qq`)
 - 基于 Satori 协议（WebSocket `/v1/events` 收事件，HTTP `/v1/message.create` 发消息）
-- 游戏 → 群：玩家聊天、玩家加入、玩家离开、玩家死亡（死亡事件依赖 `mg_events`）
+- 游戏 → 群：玩家聊天、玩家加入、玩家离开
 - 群 → 游戏：群消息转发进服务器（可要求以指定前缀开头才转发）
 - 过滤词：命中任一关键词的消息不转发（双向，固定忽略大小写）
 - 消息格式：可自定义各方向 / 各事件的模板
@@ -29,7 +29,6 @@ MCDReforged 插件：基于**Satori协议的群服互联**，协议适配的平�
 
 在 MCDR 的插件目录安装以下插件（可在 MCDR 控制台执行 `!!MCDR plugin install <id>`）：
 
-- `mg_events`：提供玩家死亡事件 `PlayerDeathEvent`
 - `online_player_api`：提供在线玩家查询 `get_player_list()`
 
 另需 Python 依赖：
@@ -115,7 +114,7 @@ listen_groups:
 | 占位符 | 含义 |
 | --- | --- |
 | `{player}` | 玩家名 |
-| `{message}` | 消息内容 / 死亡文本 |
+| `{message}` | 消息内容 |
 | `{sender}` | 群昵称 |
 | `{group}` | 群号或群名 |
 
@@ -127,7 +126,6 @@ format:
   group_to_game: "[{group}] {sender}: {message}"
   join: "🟢 {player} 加入了艾欧尼亚"
   leave: "🔴 {player} 转投了诺克萨斯"
-  death: "💀 {message}"
 ```
 
 > Satori 的消息 `content` 是 XML 片段，`<` `>` `&` 会被当作标签解析。插件发送前会**自动转义**再发出，
@@ -140,9 +138,6 @@ format:
 ## 说明
 
 - 玩家聊天由 MCDR `GeneralInfo` 解析（`info.is_player`），以 `/` 开头的命令不会被转发。
-- 死亡消息由 `mg_events` 按服务端语言文件匹配后派发；`death_locale` 指定使用哪种语言文本。
-- **Minecraft 26.3+** 会给系统广播（含死亡消息）额外加一条 `System chat: ...` 日志行，导致 `mg_events`
-  无法匹配。本插件会自动剥离该前缀，让 `mg_events` 正常识别死亡事件（加入/离开行不受影响）。
 - 转发前会**固定**去除 `§` 颜色符号（不可配置），昵称中的不可见控制符也会被清洗。
 - 群消息发进游戏使用服务器全体广播（`say`）。
 

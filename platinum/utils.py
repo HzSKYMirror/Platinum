@@ -182,10 +182,3 @@ def event_group_name(event: Mapping[str, Any]) -> str:
 	if name:
 		return str(name)
 	return str(event_guild_id(event) or event_channel_id(event) or "")
-
-
-def content_item_field(item: Any, key: str, default: Any = None) -> Any:
-	"""mg_events 的 content 列表项可能是对象或 dict，统一取值。"""
-	if isinstance(item, Mapping):
-		return item.get(key, default)
-	return getattr(item, key, default)

@@ -12,7 +12,7 @@ A **MCDReforged** plugin for **Satori-based group-chat bridging**. The protocol 
 
 - ✅ **QQ official bots supported** (platform `qq`)
 - Satori protocol (WebSocket `/v1/events` for events, HTTP `/v1/message.create` for sending)
-- Game → Group: player chat, join, leave, death (death event requires `mg_events`)
+- Game → Group: player chat, join, leave
 - Group → Game: forward group messages into the server (optionally require a prefix)
 - Filter words: messages containing any keyword are not forwarded (both directions, case-insensitive by default)
 - Message format: configurable templates per direction / event
@@ -30,7 +30,6 @@ The Satori server used during development and testing is provided by
 
 Install these MCDR plugins (e.g. `!!MCDR plugin install <id>` from the MCDR console):
 
-- `mg_events`: provides the `PlayerDeathEvent`
 - `online_player_api`: provides `get_player_list()`
 
 Python dependency:
@@ -117,7 +116,7 @@ Customize under `format`. Placeholders:
 | Placeholder | Meaning |
 | --- | --- |
 | `{player}` | Player name |
-| `{message}` | Message / death text |
+| `{message}` | Message |
 | `{sender}` | Group nickname |
 | `{group}` | Group ID or name |
 
@@ -129,7 +128,6 @@ format:
   group_to_game: "[{group}] {sender}: {message}"
   join: "🟢 {player} joined Ionia"
   leave: "🔴 {player} defected to Noxus"
-  death: "💀 {message}"
 ```
 
 > Satori `message.content` is an XML fragment, so `<` `>` `&` would be parsed as tags. The plugin
@@ -143,10 +141,6 @@ After editing `config.yml`, run `!!MCDR reload plugin platinum` (this plugin reg
 ## Notes
 
 - Player chat is parsed from MCDR `GeneralInfo` (`info.is_player`); lines starting with `/` are not forwarded.
-- Death messages come from `mg_events`; `death_locale` selects the language.
-- **Minecraft 26.3+** logs an extra `System chat: ...` line for system broadcasts (including deaths),
-  which `mg_events` cannot match. This plugin strips that prefix so `mg_events` can detect deaths
-  properly (join/leave lines are left untouched).
 - `§` color codes are **always** stripped before forwarding (not configurable); invisible control chars in nicknames are cleaned too.
 - Group messages are delivered in game via a server-wide broadcast (`say`).
 
