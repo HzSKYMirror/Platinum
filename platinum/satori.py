@@ -160,6 +160,11 @@ class SatoriClient:
 			try:
 				raw = ws.recv()
 			except websocket.WebSocketTimeoutException:
+				# 空闲保活：长时间无下行数据时主动发 WS ping，避免被中间代理/服务端按空闲超时断开
+				try:
+					ws.ping()
+				except Exception as e:
+					raise SatoriError(f"keepalive ping failed: {e}")
 				continue
 			except Exception as e:
 				raise SatoriError(str(e))
