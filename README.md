@@ -42,15 +42,18 @@ pip install websocket-client
 
 ## 安装 / 更新
 
-**优先使用 MCDR 命令安装与更新**（会自动从 MCDR 插件库拉取最新版，装好即生效）：
+**优先使用 MCDR 命令**（会自动从 MCDR 插件库拉取，装好即生效）：
 
 ```bash
+# 安装
 !!MCDR plugin install platinum
+# 更新到最新版本
+!!MCDR plugin install -U platinum
 ```
 
 > 也可以手动下载 `Platinum-<version>.mcdr` 放到 MCDR 的 `plugins/` 目录，再执行 `!!MCDR reload plugin`。
 
-首次加载会在 `config/platinum/config.yml` 生成带注释的默认配置；更新后同样执行 `!!MCDR plugin install platinum` 即可，配置会保留。
+首次加载会在 `config/platinum/config.yml` 生成带注释的默认配置；更新到最新版用 `!!MCDR plugin install -U platinum`，配置会保留。
 
 ## 连接参数（Satori）
 

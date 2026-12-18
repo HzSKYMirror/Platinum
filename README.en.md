@@ -43,15 +43,18 @@ pip install websocket-client
 
 ## Install / Update
 
-**Prefer installing and updating via the MCDR command** (it pulls the latest version from the MCDR plugin catalogue and applies it):
+**Prefer the MCDR command** (it pulls from the MCDR plugin catalogue and applies it):
 
 ```bash
+# install
 !!MCDR plugin install platinum
+# update to the latest version
+!!MCDR plugin install -U platinum
 ```
 
 > Alternatively, download `Platinum-<version>.mcdr`, put it into MCDR's `plugins/` directory, then run `!!MCDR reload plugin`.
 
-On first load a commented default `config/platinum/config.yml` is generated; to update later, just run `!!MCDR plugin install platinum` again — your config is preserved.
+On first load a commented default `config/platinum/config.yml` is generated; to update to the latest version run `!!MCDR plugin install -U platinum` — your config is preserved.
 
 ## Satori connection
 
