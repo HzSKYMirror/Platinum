@@ -15,6 +15,8 @@ from typing import Callable, List, Optional
 
 import requests
 
+from platinum import utils
+
 try:
 	import websocket  # websocket-client
 except ImportError:  # pragma: no cover
@@ -237,7 +239,8 @@ class SatoriClient:
 		resp = self._session.post(
 			url,
 			headers=headers,
-			json={"channel_id": str(channel_id), "content": str(text)},
+			# content 是 XML 片段：< > & 必须转义，否则 <Bingo-玩家> 之类会被当作标签吞掉
+			json={"channel_id": str(channel_id), "content": utils.escape_satori_text(text)},
 			timeout=10,
 		)
 		if resp.status_code >= 400:

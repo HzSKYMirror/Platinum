@@ -130,6 +130,9 @@ format:
   death: "💀 {message}"
 ```
 
+> Satori 的消息 `content` 是 XML 片段，`<` `>` `&` 会被当作标签解析。插件发送前会**自动转义**再发出，
+> 所以 `game_to_group: "<{player}> {message}"` 在群里能正常显示为 `<玩家名> 消息`，不会被吞掉。
+
 ## 重载配置
 
 修改 `config.yml` 后执行 `!!MCDR reload plugin platinum` 即可（本插件不注册游戏内命令）。

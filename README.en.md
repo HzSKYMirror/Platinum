@@ -132,6 +132,10 @@ format:
   death: "💀 {message}"
 ```
 
+> Satori `message.content` is an XML fragment, so `<` `>` `&` would be parsed as tags. The plugin
+> **auto-escapes** outgoing text before sending, so `game_to_group: "<{player}> {message}"` renders as
+> `<PlayerName> message` in the group instead of being swallowed.
+
 ## Reloading config
 
 After editing `config.yml`, run `!!MCDR reload plugin platinum` (this plugin registers no in-game commands).

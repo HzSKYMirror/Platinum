@@ -192,13 +192,21 @@ class Bridge:
 		raw = self._pick_death_text(content)
 		text = utils.strip_color(raw) if (raw and self.cfg.strip_color_codes) else raw
 		text = text or f"{player} 死了"
+		if self.cfg.debug:
+			locales = [utils.content_item_field(i, "locale") for i in content] if isinstance(content, (list, tuple)) else []
+			self.server.logger.info(
+				f"[Platinum][debug] 收到死亡事件 player={player} key={event} "
+				f"locales={locales} text={text[:60]!r}"
+			)
 		if self._is_filtered(text):
+			if self.cfg.debug:
+				self.server.logger.info("[Platinum][debug] 死亡消息命中过滤词，跳过")
 			return
 		out = utils.render(self.cfg.format.death, {"player": player, "message": text})
 		self._send_to_forward_groups(out)
 
 	def _pick_death_text(self, content) -> Optional[str]:
-		items = content if isinstance(content, list) else []
+		items = content if isinstance(content, (list, tuple)) else []
 		chosen = None
 		for item in items:
 			if utils.content_item_field(item, "locale") == self.cfg.death_locale:
@@ -215,10 +223,13 @@ class Bridge:
 		if self.client is None or not text:
 			return
 		if not getattr(self.client, "connected", False):
-			# 尚未就绪（READY 前拿不到 platform/self_id），丢弃而非报错
-			if self.cfg.debug:
-				self.server.logger.info(f"[Platinum][debug] 未连接，丢弃 游戏->群 转发: {text[:80]!r}")
-			return
+			# 从未成功登录（platform/self_id 未知，READY 前）则无法发送，丢弃；
+			# 但若此前已登录过（缓存了 platform/self_id），即使 WS 瞬时断连仍可走 HTTP 发送，
+			# 避免聊天/加入/离开/死亡在重连间隙被误丢。
+			if not (self.client.platform and self.client.self_id):
+				if self.cfg.debug:
+					self.server.logger.info(f"[Platinum][debug] 尚未登录，丢弃 游戏->群 转发: {text[:80]!r}")
+				return
 		for group_id in self.cfg.forward_groups:
 			self.client.send_message(group_id, text)
 

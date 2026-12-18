@@ -14,6 +14,10 @@ def test_utils():
 	assert utils.strip_color("§6hi§r there") == "hi there"
 	assert utils.render("[{a}] {b} {x}", {"a": "A", "b": "B"}) == "[A] B {x}"
 	assert utils.strip_satori_tags("<b>hi</b> &amp; bye") == "hi & bye"
+	# Satori content 是 XML：< > & 必须转义，否则 <Bingo-玩家> 会被当标签吞掉
+	assert utils.escape_satori_text("<Bingo-Alice> hi & <3") == "&lt;Bingo-Alice&gt; hi &amp; &lt;3"
+	assert utils.escape_satori_text("") == ""
+	assert utils.escape_satori_text("普通中文 emoji 🟢 不受影响") == "普通中文 emoji 🟢 不受影响"
 
 	msg = {
 		"elements": [
@@ -213,6 +217,106 @@ def test_event_signatures():
 	assert arity(Bridge.on_player_death) == 4     # (server, player, event, content)
 
 
+def test_death_forward():
+	# 用与 mg_events 一致的 Serializable 结构（EventContent.locale/raw）模拟死亡事件，
+	# 验证能按 death_locale 取到正确文案并转发到群。
+	from types import SimpleNamespace
+	from mcdreforged.api.all import Serializable
+	from platinum.bridge import Bridge
+
+	class EventContent(Serializable):
+		locale: str
+		raw: str
+
+	class DeathContent(EventContent):
+		killer: str
+		weapon: str
+
+	cfgmod.config.enabled = True
+	cfgmod.config.forward_death = True
+	cfgmod.config.filter_words = []
+	cfgmod.config.strip_color_codes = True
+	cfgmod.config.death_locale = "zh_cn"
+	cfgmod.config.format.death = "💀 {message}"
+	cfgmod.config.debug = False
+
+	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
+	bridge = Bridge(SimpleNamespace(logger=fake_logger))
+	sent = []
+	bridge._send_to_forward_groups = lambda text: sent.append(text)
+
+	def dc(locale, raw):
+		c = DeathContent()
+		c.locale = locale
+		c.raw = raw
+		c.killer = None
+		c.weapon = None
+		return c
+
+	# 正常：zh_cn 命中
+	bridge.on_player_death(bridge.server, "Steve", "death.attack.mob", [
+		dc("zh_cn", "Steve被僵尸杀死了"), dc("en_us", "Steve was slain by Zombie"),
+	])
+	assert sent == ["💀 Steve被僵尸杀死了"], sent
+
+	# 无 zh_cn 时回退首个；空 content 时用兜底文案
+	sent.clear()
+	bridge.on_player_death(bridge.server, "Steve", "death.attack.mob", [dc("en_us", "Steve was slain")])
+	assert sent == ["💀 Steve was slain"], sent
+	sent.clear()
+	bridge.on_player_death(bridge.server, "Steve", "death.attack.mob", [])
+	assert sent == ["💀 Steve 死了"], sent
+
+	# 关闭开关后不转发
+	sent.clear()
+	cfgmod.config.forward_death = False
+	bridge.on_player_death(bridge.server, "Steve", "k", [dc("zh_cn", "x")])
+	assert sent == [], sent
+	cfgmod.config.forward_death = True
+
+
+def test_send_when_ws_temporarily_disconnected():
+	# 已登录过（缓存 platform/self_id）后，即使 WS 瞬时断连，也应照常走 HTTP 发送，避免死亡等消息被丢。
+	from types import SimpleNamespace
+	from platinum.bridge import Bridge
+
+	cfgmod.config.enabled = True
+	cfgmod.config.forward_groups = ["G1"]
+	cfgmod.config.debug = False
+	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
+	bridge = Bridge(SimpleNamespace(logger=fake_logger))
+
+	class FakeClient:
+		def __init__(self, platform, self_id):
+			self.connected = False
+			self._platform = platform
+			self._self_id = self_id
+			self.sent = []
+
+		@property
+		def platform(self):
+			return self._platform
+
+		@property
+		def self_id(self):
+			return self._self_id
+
+		def send_message(self, gid, text):
+			self.sent.append((gid, text))
+
+	# 已登录过 -> 断连也应发送
+	c1 = FakeClient("qq", "123")
+	bridge.client = c1
+	bridge._send_to_forward_groups("hi")
+	assert c1.sent == [("G1", "hi")], c1.sent
+
+	# 从未登录 -> 丢弃
+	c2 = FakeClient(None, None)
+	bridge.client = c2
+	bridge._send_to_forward_groups("hi")
+	assert c2.sent == [], c2.sent
+
+
 if __name__ == "__main__":
 	test_utils()
 	test_default_yaml()
@@ -223,4 +327,6 @@ if __name__ == "__main__":
 	test_fix_empty_flow_before_block()
 	test_info_command_filter()
 	test_event_signatures()
+	test_death_forward()
+	test_send_when_ws_temporarily_disconnected()
 	print("all pure tests passed")
