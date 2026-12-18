@@ -1,5 +1,6 @@
 """Bridge：把 MCDR 侧事件与 Satori 群消息互相转发。"""
 
+import time
 from typing import List, Optional
 
 from mcdreforged.api.all import Info, PluginServerInterface
@@ -15,6 +16,8 @@ class Bridge:
 		self.cfg = config_module.config
 		self.client: Optional[SatoriClient] = None
 		self._group_name_cache = {}
+		# 死亡转发去重：某些服务端会同时输出原文与 `System chat:` 两条，避免重复转发
+		self._recent_death = {}
 
 	# ---- 生命周期 ----
 	def start(self) -> None:
@@ -203,6 +206,16 @@ class Bridge:
 				self.server.logger.info("[Platinum][debug] 死亡消息命中过滤词，跳过")
 			return
 		out = utils.render(self.cfg.format.death, {"player": player, "message": text})
+		now = time.monotonic()
+		# 清理过期记录，避免无限增长
+		for key in [k for k, ts in self._recent_death.items() if now - ts > 10.0]:
+			self._recent_death.pop(key, None)
+		last = self._recent_death.get(out)
+		if last is not None and now - last < 2.0:
+			if self.cfg.debug:
+				self.server.logger.info(f"[Platinum][debug] 疑似重复死亡消息，跳过: {out[:60]!r}")
+			return
+		self._recent_death[out] = now
 		self._send_to_forward_groups(out)
 
 	def _pick_death_text(self, content) -> Optional[str]:

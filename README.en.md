@@ -144,6 +144,9 @@ After editing `config.yml`, run `!!MCDR reload plugin platinum` (this plugin reg
 
 - Player chat is parsed from MCDR `GeneralInfo` (`info.is_player`); lines starting with `/` are not forwarded.
 - Death messages come from `mg_events`; `death_locale` selects the language.
+- **Minecraft 26.3+** logs an extra `System chat: ...` line for system broadcasts (including deaths),
+  which `mg_events` cannot match. This plugin strips that prefix so `mg_events` can detect deaths
+  properly (join/leave lines are left untouched).
 - `§` color codes are **always** stripped before forwarding (not configurable); invisible control chars in nicknames are cleaned too.
 - Group messages are delivered in game via a server-wide broadcast (`say`).
 

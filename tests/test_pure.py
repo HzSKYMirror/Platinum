@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from platinum import utils
 from platinum import config as cfgmod
 from platinum.config import build_default_yaml
+from platinum.compat import SystemChatNormalizer
 
 
 def test_utils():
@@ -317,6 +318,59 @@ def test_send_when_ws_temporarily_disconnected():
 	assert c2.sent == [], c2.sent
 
 
+def test_system_chat_normalizer():
+	# MC 26.3+ 会给系统广播加 `System chat:` 前缀，剥离后 mg_events 才能解析死亡消息；
+	# 加入/离开行不能动，避免 MCDR core 重复触发 PLAYER_JOINED / PLAYER_LEFT。
+	from types import SimpleNamespace
+
+	f = SystemChatNormalizer()
+
+	def run(content):
+		info = SimpleNamespace(content=content)
+		f.filter_server_info(info)
+		return info.content
+
+	# 死亡行：剥离前缀（此处 mg_events 未安装，走退化路径：非加入/离开即剥离）
+	assert run("System chat: chenaiya was slain by Ximuwuyan") == "chenaiya was slain by Ximuwuyan"
+	assert run("System chat: Steve drowned") == "Steve drowned"
+	# 加入/离开行：保持不变
+	assert run("System chat: Steve joined the game") == "System chat: Steve joined the game"
+	assert run("System chat: Steve left the game") == "System chat: Steve left the game"
+	# 无前缀行：不变
+	assert run("chenaiya was slain by Ximuwuyan") == "chenaiya was slain by Ximuwuyan"
+	# 只有前缀无正文：不变
+	assert run("System chat:") == "System chat:"
+
+
+def test_death_dedupe():
+	# 2 秒内相同死亡文本只转发一次（防止服务端同时输出原文与 System chat 两条导致重复）
+	from types import SimpleNamespace
+	from platinum.bridge import Bridge
+
+	cfgmod.config.enabled = True
+	cfgmod.config.forward_death = True
+	cfgmod.config.filter_words = []
+	cfgmod.config.strip_color_codes = True
+	cfgmod.config.death_locale = "zh_cn"
+	cfgmod.config.format.death = "💀 {message}"
+	cfgmod.config.debug = False
+
+	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
+	bridge = Bridge(SimpleNamespace(logger=fake_logger))
+	sent = []
+	bridge._send_to_forward_groups = lambda text: sent.append(text)
+
+	class DC:
+		def __init__(self, locale, raw):
+			self.locale = locale
+			self.raw = raw
+
+	bridge.on_player_death(bridge.server, "Steve", "k", [DC("zh_cn", "Steve被僵尸杀死了")])
+	assert sent == ["💀 Steve被僵尸杀死了"], sent
+	bridge.on_player_death(bridge.server, "Steve", "k", [DC("zh_cn", "Steve被僵尸杀死了")])
+	assert sent == ["💀 Steve被僵尸杀死了"], sent  # 第二次被去重
+
+
 if __name__ == "__main__":
 	test_utils()
 	test_default_yaml()
@@ -329,4 +383,6 @@ if __name__ == "__main__":
 	test_event_signatures()
 	test_death_forward()
 	test_send_when_ws_temporarily_disconnected()
+	test_system_chat_normalizer()
+	test_death_dedupe()
 	print("all pure tests passed")
