@@ -2,8 +2,7 @@
 
 简体中文 | [English](README.en.md)
 
-MCDReforged 插件：**群服互联**。基于 **Satori 协议**，
-在 Minecraft 服务器与群聊之间双向转发消息。
+MCDReforged 插件：基于**Satori协议的群服互联**，协议适配的平台众多：QQ官方机器人可用！
 
 > ✅ **支持 QQ 官方机器人**:可直接用 QQ 官方机器人(platform `qq`,如 llbot 等适配器)接入。
 > 注意其群 ID 是 `group_openid`(哈希,如 `FDEE23093075EAC19160F1E8378E61CD`),**不是 QQ 群号**。

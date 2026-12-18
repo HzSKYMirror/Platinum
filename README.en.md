@@ -2,8 +2,7 @@
 
 [简体中文](README.md) | English
 
-A **MCDReforged** plugin for **bridging Minecraft chat and group chats**. It speaks the **Satori protocol**,
-forwarding messages both ways between the Minecraft server and group chats.
+A **MCDReforged** plugin for **Satori-based group-chat bridging**. The protocol supports many platforms — **QQ official bots work!**
 
 > ✅ **QQ official bots are supported.** You can connect a QQ official bot (platform `qq`, e.g. the llbot adapter) directly.
 > Its group ID is a `group_openid` hash (e.g. `FDEE23093075EAC19160F1E8378E61CD`), **not** the QQ group number.
