@@ -41,10 +41,17 @@ pip install websocket-client
 
 > `requests` ships with MCDReforged; no separate install needed.
 
-## Install
+## Install / Update
 
-Put `Platinum-<version>.mcdr` into MCDR's `plugins/` directory and run `!!MCDR reload plugin`.
-On first load a commented default `config/platinum/config.yml` is generated.
+**Prefer installing and updating via the MCDR command** (it pulls the latest version from the MCDR plugin catalogue and applies it):
+
+```bash
+!!MCDR plugin install platinum
+```
+
+> Alternatively, download `Platinum-<version>.mcdr`, put it into MCDR's `plugins/` directory, then run `!!MCDR reload plugin`.
+
+On first load a commented default `config/platinum/config.yml` is generated; to update later, just run `!!MCDR plugin install platinum` again — your config is preserved.
 
 ## Satori connection
 

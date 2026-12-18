@@ -40,10 +40,17 @@ pip install websocket-client
 
 > `requests` 由 MCDReforged 自带，无需单独安装。
 
-## 安装
+## 安装 / 更新
 
-把打包好的 `Platinum-<version>.mcdr` 放入 MCDR 的 `plugins/` 目录，执行 `!!MCDR reload plugin`。
-首次加载会在 `config/platinum/config.yml` 生成带注释的默认配置。
+**优先使用 MCDR 命令安装与更新**（会自动从 MCDR 插件库拉取最新版，装好即生效）：
+
+```bash
+!!MCDR plugin install platinum
+```
+
+> 也可以手动下载 `Platinum-<version>.mcdr` 放到 MCDR 的 `plugins/` 目录，再执行 `!!MCDR reload plugin`。
+
+首次加载会在 `config/platinum/config.yml` 生成带注释的默认配置；更新后同样执行 `!!MCDR plugin install platinum` 即可，配置会保留。
 
 ## 连接参数（Satori）
 
