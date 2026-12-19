@@ -21,15 +21,25 @@ class Bridge:
 			self.server.logger.info("[Platinum] enabled=false，插件不启用转发")
 			return
 		try:
-			self.palladium = self.server.get_plugin_instance("palladium")
+			palladium_module = self.server.get_plugin_instance("palladium")
 		except Exception as e:
 			self.server.logger.error(f"[Platinum] 获取 Palladium API 失败: {e}")
 			self.palladium = None
-		if self.palladium is None:
+			return
+		if palladium_module is None:
 			self.server.logger.error(
 				"[Platinum] 未找到 Palladium（钯）插件：请先安装 !!MCDR plugin install palladium，"
 				"然后 !!MCDR reload plugin 重载本插件"
 			)
+			return
+		try:
+			self.palladium = palladium_module.get_api()
+		except Exception as e:
+			self.server.logger.error(f"[Platinum] Palladium 插件未提供 get_api(): {e}")
+			self.palladium = None
+			return
+		if self.palladium is None:
+			self.server.logger.error("[Platinum] Palladium API 尚未就绪，请重载 Platinum")
 			return
 		try:
 			self.palladium.add_listener(self.on_satori_event)

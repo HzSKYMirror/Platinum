@@ -236,6 +236,39 @@ def test_send_via_palladium_api():
 	assert p.sent == [("G1", "hi")], p.sent
 
 
+def test_bridge_uses_get_plugin_instance_then_get_api():
+	# MCDR 的 get_plugin_instance 返回插件入口模块；Palladium 模块通过 get_api() 暴露 PalladiumAPI。
+	from types import SimpleNamespace
+	from platinum.bridge import Bridge
+
+	cfgmod.config.enabled = True
+	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
+	server = SimpleNamespace(logger=fake_logger)
+
+	class FakeAPI:
+		def __init__(self):
+			self.listener = None
+		def add_listener(self, cb): self.listener = cb
+		def remove_listener(self, cb):
+			if self.listener == cb: self.listener = None
+
+	api = FakeAPI()
+	module = SimpleNamespace(get_api=lambda: api)
+	server.get_plugin_instance = lambda pid: module if pid == "palladium" else None
+	bridge = Bridge(server)
+	bridge.start()
+	assert bridge.palladium is api
+	assert api.listener == bridge.on_satori_event
+	bridge.stop()
+	assert api.listener is None
+
+	# Palladium 缺失时应安全退出，不抛异常
+	server.get_plugin_instance = lambda pid: None
+	bridge2 = Bridge(server)
+	bridge2.start()
+	assert bridge2.palladium is None
+
+
 if __name__ == "__main__":
 	test_utils()
 	test_default_yaml()
@@ -247,4 +280,5 @@ if __name__ == "__main__":
 	test_info_command_filter()
 	test_event_signatures()
 	test_send_via_palladium_api()
+	test_bridge_uses_get_plugin_instance_then_get_api()
 	print("all pure tests passed")
