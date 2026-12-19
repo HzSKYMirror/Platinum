@@ -11,7 +11,7 @@ A **MCDReforged** plugin for **Satori-based group-chat bridging**. The protocol 
 ## Features
 
 - ✅ **QQ official bots supported** (platform `qq`)
-- Satori protocol via the `palladium` plugin API for sending/receiving
+- Satori protocol via the [Palladium](https://github.com/HzSKYMirror/Palladium) API for sending/receiving
 - Game → Group: player chat, join, leave
 - Group → Game: forward group messages into the server (optionally require a prefix)
 - Filter words: messages containing any keyword are not forwarded (both directions, case-insensitive by default)
@@ -19,7 +19,7 @@ A **MCDReforged** plugin for **Satori-based group-chat bridging**. The protocol 
 - Multiple groups: forward groups (game→group) and listen groups (group→game) are configured separately
 - Listen groups may define a custom display `name`, so `[GroupName]` looks clean in game
 - Only forward group messages into the game when players are online (requires `online_player_api`)
-- Reconnect and automatic XML escaping are handled centrally by the `palladium` plugin
+- Reconnect and automatic XML escaping are handled centrally by [Palladium](https://github.com/HzSKYMirror/Palladium)
 
 ## Credits
 
@@ -30,10 +30,10 @@ The Satori server used during development and testing is provided by
 
 Install these MCDR plugins (e.g. `!!MCDR plugin install <id>` from the MCDR console):
 
-- `palladium`: provides the Satori connection and messaging API
+- [Palladium](https://github.com/HzSKYMirror/Palladium): provides the Satori connection and messaging API
 - `online_player_api`: provides `get_player_list()`
 
-> The `websocket-client` Python dependency is handled by the Palladium plugin.
+> The `websocket-client` Python dependency is handled by [Palladium](https://github.com/HzSKYMirror/Palladium).
 
 ## Install / Update
 
@@ -41,6 +41,7 @@ Install these MCDR plugins (e.g. `!!MCDR plugin install <id>` from the MCDR cons
 
 ```bash
 # install
+!!MCDR plugin install palladium
 !!MCDR plugin install platinum
 # update to the latest version
 !!MCDR plugin install -U palladium
@@ -51,11 +52,47 @@ Install these MCDR plugins (e.g. `!!MCDR plugin install <id>` from the MCDR cons
 
 On first load a commented default `config/platinum/config.yml` is generated; to update to the latest version run `!!MCDR plugin install -U platinum` — your config is preserved.
 
-## Satori connection (provided by Palladium)
+## Default config
+
+The first load generates a commented `config/platinum/config.yml`. Without comments, it is roughly:
+
+```yaml
+enabled: true
+debug: false
+
+forward_game_to_group: true
+forward_group_to_game: true
+forward_join: true
+forward_leave: true
+
+forward_groups:
+#  - "123456789"
+#  - FDEE23093075EAC19160F1E8378E61CD
+
+listen_groups:
+#  - FDEE23093075EAC19160F1E8378E61CD:
+#      name: "Cloud Mirror"
+#  - "987654321"
+
+group_to_game_prefix: ""
+only_when_players_online: true
+
+filter_words:
+  # The plugin writes a set of built-in default filter words on first generation;
+  # edit this list as needed.
+
+format:
+  game_to_group: "<{player}> {message}"
+  group_to_game: "[{group}] {sender}: {message}"
+  join: "🟢 {player} joined Ionia"
+  leave: "🔴 {player} defected to Noxus"
+```
+
+## Satori connection (provided by [Palladium](https://github.com/HzSKYMirror/Palladium))
 
 This plugin no longer connects to Satori directly. All connection parameters live in the
-**Palladium** plugin's `config/palladium/config.yml`: `host` / `port` / `token` / `platform` /
-`self_id` / `secure` and reconnect settings. See the Palladium docs.
+[Palladium](https://github.com/HzSKYMirror/Palladium)'s `config/palladium/config.yml`: `host` / `port` / `token` / `platform` /
+`self_id` / `secure` and reconnect settings. See the [Palladium](https://github.com/HzSKYMirror/Palladium) docs.
 
 An empty `token` falls back to env var `PALLADIUM_SATORI_TOKEN`; if still empty, no connection is made.
 Empty `platform` / `self_id` use the first login account returned by READY.
@@ -94,7 +131,7 @@ The group ID must be followed by a colon (`FDEE...:`) and then an indented `name
 
 ## Filters and debug
 
-- `filter_words`: messages containing any keyword are not forwarded (both directions); defaults to `fuck`, `操`, `shit`, `台湾`
+- `filter_words`: messages containing any keyword are not forwarded (both directions). The first generated config contains a set of built-in default filter words; edit the list as needed.
 - Filtering is **always case-insensitive**; there is no separate toggle
 - `debug`: at the top of the config (right under `enabled`); when `true`, logs the channel/guild/sender of every received group message
 

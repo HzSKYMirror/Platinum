@@ -11,7 +11,7 @@ MCDReforged 插件：基于**Satori协议的群服互联**，协议适配的平�
 ## 功能
 
 - ✅ **支持 QQ 官方机器人**(platform `qq`)
-- 基于 Satori 协议，通过 `palladium` 插件提供的 API 收发消息
+- 基于 Satori 协议，通过 [Palladium（钯）](https://github.com/HzSKYMirror/Palladium) 提供的 API 收发消息
 - 游戏 → 群：玩家聊天、玩家加入、玩家离开
 - 群 → 游戏：群消息转发进服务器（可要求以指定前缀开头才转发）
 - 过滤词：命中任一关键词的消息不转发（双向，固定忽略大小写）
@@ -19,7 +19,7 @@ MCDReforged 插件：基于**Satori协议的群服互联**，协议适配的平�
 - 多群：转发群（游戏→群）与监听群（群→游戏）可分别设置，各自支持多个
 - 监听群可自定义群显示名（`name`），游戏内 `[群名]` 更清晰
 - 仅当有玩家在线时才把群消息转发进游戏（依赖 `online_player_api`）
-- 断线重连与 XML 自动转义由 `palladium` 插件统一处理
+- 断线重连与 XML 自动转义由 [Palladium（钯）](https://github.com/HzSKYMirror/Palladium) 统一处理
 
 ## 开发测试致谢
 
@@ -29,10 +29,10 @@ MCDReforged 插件：基于**Satori协议的群服互联**，协议适配的平�
 
 在 MCDR 的插件目录安装以下插件（可在 MCDR 控制台执行 `!!MCDR plugin install <id>`）：
 
-- `palladium`：提供 Satori 连接与收发消息 API
+- [Palladium（钯）](https://github.com/HzSKYMirror/Palladium)：提供 Satori 连接与收发消息 API
 - `online_player_api`：提供在线玩家查询 `get_player_list()`
 
-> Python 依赖 `websocket-client` 由 Palladium 插件负责安装。
+> Python 依赖 `websocket-client` 由 [Palladium（钯）](https://github.com/HzSKYMirror/Palladium) 负责安装。
 
 ## 安装 / 更新
 
@@ -51,10 +51,45 @@ MCDReforged 插件：基于**Satori协议的群服互联**，协议适配的平�
 
 首次加载会在 `config/platinum/config.yml` 生成带注释的默认配置；更新到最新版用 `!!MCDR plugin install -U platinum`，配置会保留。
 
-## 连接参数（由 Palladium 提供）
+## 默认配置
 
-本插件不再直连 Satori，连接参数全部在 **Palladium（钯）** 插件的 `config/palladium/config.yml` 中配置：
-`host` / `port` / `token` / `platform` / `self_id` / `secure` / 重连退避与上限。详见 Palladium 文档。
+首次加载生成的 `config/platinum/config.yml` 大致如下（省略注释；`filter_words` 的具体默认值请以首次生成的配置文件为准）：
+
+```yaml
+enabled: true
+debug: false
+
+forward_game_to_group: true
+forward_group_to_game: true
+forward_join: true
+forward_leave: true
+
+forward_groups:
+#  - "123456789"
+#  - FDEE23093075EAC19160F1E8378E61CD
+
+listen_groups:
+#  - FDEE23093075EAC19160F1E8378E61CD:
+#      name: "云镜之端"
+#  - "987654321"
+
+group_to_game_prefix: ""
+only_when_players_online: true
+
+filter_words:
+  # 首次生成时插件会写入一组内置默认过滤词，可自行修改
+
+format:
+  game_to_group: "<{player}> {message}"
+  group_to_game: "[{group}] {sender}: {message}"
+  join: "🟢 {player} 加入了艾欧尼亚"
+  leave: "🔴 {player} 转投了诺克萨斯"
+```
+
+## 连接参数（由 [Palladium（钯）](https://github.com/HzSKYMirror/Palladium) 提供）
+
+本插件不再直连 Satori，连接参数全部在 [Palladium（钯）](https://github.com/HzSKYMirror/Palladium) 的 `config/palladium/config.yml` 中配置：
+`host` / `port` / `token` / `platform` / `self_id` / `secure` / 重连退避与上限。详见 [Palladium（钯）](https://github.com/HzSKYMirror/Palladium) 文档。
 
 `token` 留空时回退环境变量 `PALLADIUM_SATORI_TOKEN`；留空则不发起连接。
 `platform` / `self_id` 留空则使用服务端 READY 返回的第一个登录账号。
@@ -92,7 +127,7 @@ listen_groups:
 
 ## 过滤词与调试
 
-- `filter_words`：命中任一关键词的消息不转发（双向），默认包含 `fuck`、`操`、`shit`、`台湾`
+- `filter_words`：命中任一关键词的消息不转发（双向）；首次生成配置时会写入一组内置默认过滤词，可自行修改
 - 过滤**固定忽略大小写**，不提供单独开关
 - `debug`：位于配置最上方（`enabled` 之下），为 `true` 时打印收到的每条群消息的 channel/guild/发送者，便于确认群 openid
 
