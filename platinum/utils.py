@@ -27,23 +27,6 @@ def strip_satori_tags(content: str) -> str:
 	return html.unescape(_TAG_RE.sub("", content or ""))
 
 
-def escape_satori_text(text: str) -> str:
-	"""把纯文本转义为可安全放入 Satori ``message.content``（XML 片段）的形式。
-
-	Satori 的 ``content`` 是 XML，形如 ``<Bingo-玩家>`` 的内容会被当作元素标签
-	解析并吞掉，导致群里只看到正文而丢失玩家名/前缀。这里把 ``&`` ``<`` ``>``
-	转成实体，适配器渲染时会还原为字面字符。先转 ``&`` 以避免二次转义。
-	"""
-	if not text:
-		return ""
-	return (
-		str(text)
-		.replace("&", "&amp;")
-		.replace("<", "&lt;")
-		.replace(">", "&gt;")
-	)
-
-
 def sanitize_display(text: str) -> str:
 	"""清洗用于 Minecraft 显示的文本：去掉不可见格式符(Cf)、控制符(Cc)与填充符。
 

@@ -1,11 +1,9 @@
 """Platinum 配置（YAML，带注释模板）。
 
 首次加载在数据目录生成 ``config.yml``（带注释）；之后读取并在内存里补齐缺省字段。
-访问令牌不写死在源码里：优先读 ``config.yml`` 的 ``satori.token``，
-留空再读环境变量 ``PLATINUM_SATORI_TOKEN``。
+Satori 连接参数已迁移到 Palladium 插件，本配置不再包含 satori 段。
 """
 
-import os
 import re
 from io import StringIO
 from pathlib import Path
@@ -21,23 +19,6 @@ except ImportError:  # pragma: no cover - MCDR 自带 ruamel.yaml
 
 CONFIG_FILE_NAME = "config.yml"
 
-# 访问令牌来源优先级：config.yml 的 satori.token -> 环境变量 PLATINUM_SATORI_TOKEN
-TOKEN_ENV_VAR = "PLATINUM_SATORI_TOKEN"
-
-class SatoriSettings(Serializable):
-	host: str = "127.0.0.1"
-	port: int = 5600
-	# 访问令牌，明文写在这里/生成的 config.yml 即可；留空则回退环境变量
-	token: str = ""
-	# 机器人所在平台 / 自身 ID；留空则自动取 READY 返回的第一个登录账号
-	platform: str = ""
-	self_id: str = ""
-	secure: bool = False
-	reconnect_min_seconds: float = 1.0
-	reconnect_max_seconds: float = 30.0
-	# 最大连续重连次数；超过后停止重连，需重启插件才会再次尝试（<=0 表示无限重连）
-	max_reconnect_times: int = 10
-
 
 class MessageFormat(Serializable):
 	game_to_group: str = "<{player}> {message}"
@@ -50,7 +31,6 @@ class Config(Serializable):
 	enabled: bool = True
 	# 调试：把收到的每条群消息的 channel/guild/发送者打到日志（用于确认群 openid）
 	debug: bool = False
-	satori: SatoriSettings = SatoriSettings()
 
 	# 转发方向开关
 	forward_game_to_group: bool = True
@@ -86,27 +66,10 @@ class Config(Serializable):
 _DEFAULT_YAML_TEMPLATE = """# Platinum（铂）配置文件 —— 群服互联
 # 基于 Satori 协议
 # 修改后执行: !!MCDR reload plugin  生效
-# 依赖前置插件: online_player_api（判断在线玩家）
+# 依赖前置插件: palladium（Satori 连接 API）、online_player_api（判断在线玩家）
 
 enabled: true
 debug: false          # 调试：打印收到的每条群消息的 channel/guild/发送者（确认群 openid 用）
-
-# ===== Satori 连接 =====
-satori:
-  host: "127.0.0.1"
-  port: 5600
-  # 访问令牌（Authorization: Bearer <token>）
-  # 直接明文填写即可；留空则回退环境变量 PLATINUM_SATORI_TOKEN
-  token: ""
-  # 机器人所在平台与自身 ID；留空则自动使用 READY 返回的第一个登录账号
-  platform: ""
-  self_id: ""
-  # 是否使用 https / wss（局域网测试一般为 false）
-  secure: false
-  reconnect_min_seconds: 1.0
-  reconnect_max_seconds: 30.0
-  # 最大连续重连次数；超过后将停止重连，需重启插件才会再次尝试（<=0 表示无限重连）
-  max_reconnect_times: 10
 
 # ===== 转发开关 =====
 forward_game_to_group: true   # 游戏内玩家聊天 -> 群
@@ -346,8 +309,11 @@ def _fill_missing_into_file(path: Path, raw: str, server: PluginServerInterface)
 		del root["debug_events"]
 		migrated = True
 	# 移除已固定/废弃的配置项（strip_color_codes 固定 true、filter_case_sensitive 固定忽略大小写、
-	# 死亡转发功能已下线：forward_death / death_locale / death_patterns / format.death）
-	for obsolete in ("strip_color_codes", "filter_case_sensitive", "forward_death", "death_locale", "death_patterns"):
+	# 死亡转发已下线、Satori 连接段已迁移到 Palladium 插件）
+	for obsolete in (
+		"strip_color_codes", "filter_case_sensitive",
+		"forward_death", "death_locale", "death_patterns", "satori",
+	):
 		if obsolete in root:
 			del root[obsolete]
 			migrated = True
@@ -370,14 +336,6 @@ def _fill_missing_into_file(path: Path, raw: str, server: PluginServerInterface)
 		yaml_rt.dump(root, buf)
 		path.write_text(buf.getvalue(), encoding="utf-8")
 		server.logger.info(f"[Platinum] 已为配置补齐新增字段: {path}")
-
-
-def resolve_token(token: str) -> str:
-	"""令牌优先取配置；为空则回退环境变量。"""
-	value = (token or "").strip()
-	if value:
-		return value
-	return (os.environ.get(TOKEN_ENV_VAR) or "").strip()
 
 
 def _clean_groups(values) -> List[str]:
@@ -479,21 +437,6 @@ config = Config()
 
 def apply_config(new: Config) -> None:
 	config.enabled = bool(new.enabled)
-
-	s = config.satori
-	n = new.satori
-	s.host = n.host
-	s.port = int(n.port)
-	s.token = resolve_token(n.token)
-	s.platform = (n.platform or "").strip()
-	s.self_id = str(n.self_id).strip() if n.self_id is not None else ""
-	s.secure = bool(n.secure)
-	s.reconnect_min_seconds = float(n.reconnect_min_seconds)
-	s.reconnect_max_seconds = float(n.reconnect_max_seconds)
-	try:
-		s.max_reconnect_times = int(n.max_reconnect_times)
-	except (TypeError, ValueError):
-		s.max_reconnect_times = 10
 
 	config.forward_game_to_group = bool(new.forward_game_to_group)
 	config.forward_group_to_game = bool(new.forward_group_to_game)

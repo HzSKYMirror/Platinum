@@ -11,7 +11,7 @@ MCDReforged 插件：基于**Satori协议的群服互联**，协议适配的平�
 ## 功能
 
 - ✅ **支持 QQ 官方机器人**(platform `qq`)
-- 基于 Satori 协议（WebSocket `/v1/events` 收事件，HTTP `/v1/message.create` 发消息）
+- 基于 Satori 协议，通过 `palladium` 插件提供的 API 收发消息
 - 游戏 → 群：玩家聊天、玩家加入、玩家离开
 - 群 → 游戏：群消息转发进服务器（可要求以指定前缀开头才转发）
 - 过滤词：命中任一关键词的消息不转发（双向，固定忽略大小写）
@@ -19,7 +19,7 @@ MCDReforged 插件：基于**Satori协议的群服互联**，协议适配的平�
 - 多群：转发群（游戏→群）与监听群（群→游戏）可分别设置，各自支持多个
 - 监听群可自定义群显示名（`name`），游戏内 `[群名]` 更清晰
 - 仅当有玩家在线时才把群消息转发进游戏（依赖 `online_player_api`）
-- 断线自动重连，可限制最大重连次数，避免无谓的资源消耗
+- 断线重连与 XML 自动转义由 `palladium` 插件统一处理
 
 ## 开发测试致谢
 
@@ -29,15 +29,10 @@ MCDReforged 插件：基于**Satori协议的群服互联**，协议适配的平�
 
 在 MCDR 的插件目录安装以下插件（可在 MCDR 控制台执行 `!!MCDR plugin install <id>`）：
 
+- `palladium`：提供 Satori 连接与收发消息 API
 - `online_player_api`：提供在线玩家查询 `get_player_list()`
 
-另需 Python 依赖：
-
-```bash
-pip install websocket-client
-```
-
-> `requests` 由 MCDReforged 自带，无需单独安装。
+> Python 依赖 `websocket-client` 由 Palladium 插件负责安装。
 
 ## 安装 / 更新
 
@@ -45,8 +40,10 @@ pip install websocket-client
 
 ```bash
 # 安装
+!!MCDR plugin install palladium
 !!MCDR plugin install platinum
 # 更新到最新版本
+!!MCDR plugin install -U palladium
 !!MCDR plugin install -U platinum
 ```
 
@@ -54,21 +51,13 @@ pip install websocket-client
 
 首次加载会在 `config/platinum/config.yml` 生成带注释的默认配置；更新到最新版用 `!!MCDR plugin install -U platinum`，配置会保留。
 
-## 连接参数（Satori）
+## 连接参数（由 Palladium 提供）
 
-| 字段 | 说明 |
-| --- | --- |
-| `satori.host` / `satori.port` | Satori 服务端地址，默认 `127.0.0.1:5600` |
-| `satori.token` | 访问令牌（`Authorization: Bearer <token>`），明文写在 `config.yml`；默认留空，留空则回退环境变量 `PLATINUM_SATORI_TOKEN` |
-| `satori.platform` | 机器人所在平台（如 `qq`），留空则自动取 READY 返回的第一个登录 |
-| `satori.self_id` | 机器人自身 ID，留空同上 |
-| `satori.secure` | 是否使用 `https / wss` |
-| `satori.reconnect_min_seconds` / `reconnect_max_seconds` | 重连退避（秒），指数退避的下限 / 上限 |
-| `satori.max_reconnect_times` | 最大**连续**重连次数，默认 `10`；超过后停止重连，需重启插件才会再尝试（`<=0` 表示无限） |
+本插件不再直连 Satori，连接参数全部在 **Palladium（钯）** 插件的 `config/palladium/config.yml` 中配置：
+`host` / `port` / `token` / `platform` / `self_id` / `secure` / 重连退避与上限。详见 Palladium 文档。
 
-`token` 默认为空，请明文填入 `config.yml` 或设置环境变量 `PLATINUM_SATORI_TOKEN`；为空时插件不会发起连接。
-`platform` / `self_id` 可留空，插件会自动使用服务端 READY 返回的第一个登录账号。
-重连计数只在「连续多次连不上、从未成功建立会话」时累加；一旦成功连上过，计数会清零重新计。
+`token` 留空时回退环境变量 `PALLADIUM_SATORI_TOKEN`；留空则不发起连接。
+`platform` / `self_id` 留空则使用服务端 READY 返回的第一个登录账号。
 
 ## 群设置
 

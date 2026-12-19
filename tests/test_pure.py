@@ -14,10 +14,6 @@ def test_utils():
 	assert utils.strip_color("§6hi§r there") == "hi there"
 	assert utils.render("[{a}] {b} {x}", {"a": "A", "b": "B"}) == "[A] B {x}"
 	assert utils.strip_satori_tags("<b>hi</b> &amp; bye") == "hi & bye"
-	# Satori content 是 XML：< > & 必须转义，否则 <Bingo-玩家> 会被当标签吞掉
-	assert utils.escape_satori_text("<Bingo-Alice> hi & <3") == "&lt;Bingo-Alice&gt; hi &amp; &lt;3"
-	assert utils.escape_satori_text("") == ""
-	assert utils.escape_satori_text("普通中文 emoji 🟢 不受影响") == "普通中文 emoji 🟢 不受影响"
 
 	msg = {
 		"elements": [
@@ -47,10 +43,10 @@ def test_default_yaml():
 	from ruamel.yaml import YAML
 
 	data = YAML(typ="safe").load(StringIO(text))
-	assert data["satori"]["port"] == 5600
 	assert data["enabled"] is True
 	assert "forward_groups" in data
 	assert data["format"]["group_to_game"]
+	assert "satori" not in data
 
 
 def test_new_defaults():
@@ -68,9 +64,9 @@ def test_new_defaults():
 	assert "strip_color_codes" not in data
 	assert "filter_case_sensitive" not in data
 	assert "group_names" not in data
+	assert "satori" not in data
 	# 新默认值
 	assert data["group_to_game_prefix"] == ""
-	assert data["satori"]["max_reconnect_times"] == 10
 	assert data["format"]["game_to_group"] == "<{player}> {message}"
 	assert data["format"]["join"] == "🟢 {player} 加入了艾欧尼亚"
 	assert data["format"]["leave"] == "🔴 {player} 转投了诺克萨斯"
@@ -216,8 +212,8 @@ def test_event_signatures():
 	assert arity(Bridge.on_player_left) == 2      # (server, player)  <-- 关键
 
 
-def test_send_when_ws_temporarily_disconnected():
-	# 已登录过（缓存 platform/self_id）后，即使 WS 瞬时断连，也应照常走 HTTP 发送，避免消息被丢。
+def test_send_via_palladium_api():
+	# Platinum 只通过 Palladium API 发消息；连接、断连重由 Palladium 负责。
 	from types import SimpleNamespace
 	from platinum.bridge import Bridge
 
@@ -227,35 +223,17 @@ def test_send_when_ws_temporarily_disconnected():
 	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
 	bridge = Bridge(SimpleNamespace(logger=fake_logger))
 
-	class FakeClient:
-		def __init__(self, platform, self_id):
-			self.connected = False
-			self._platform = platform
-			self._self_id = self_id
+	class FakePalladium:
+		def __init__(self):
 			self.sent = []
-
-		@property
-		def platform(self):
-			return self._platform
-
-		@property
-		def self_id(self):
-			return self._self_id
 
 		def send_message(self, gid, text):
 			self.sent.append((gid, text))
 
-	# 已登录过 -> 断连也应发送
-	c1 = FakeClient("qq", "123")
-	bridge.client = c1
+	p = FakePalladium()
+	bridge.palladium = p
 	bridge._send_to_forward_groups("hi")
-	assert c1.sent == [("G1", "hi")], c1.sent
-
-	# 从未登录 -> 丢弃
-	c2 = FakeClient(None, None)
-	bridge.client = c2
-	bridge._send_to_forward_groups("hi")
-	assert c2.sent == [], c2.sent
+	assert p.sent == [("G1", "hi")], p.sent
 
 
 if __name__ == "__main__":
@@ -268,5 +246,5 @@ if __name__ == "__main__":
 	test_fix_empty_flow_before_block()
 	test_info_command_filter()
 	test_event_signatures()
-	test_send_when_ws_temporarily_disconnected()
+	test_send_via_palladium_api()
 	print("all pure tests passed")

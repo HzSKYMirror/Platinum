@@ -11,7 +11,7 @@ A **MCDReforged** plugin for **Satori-based group-chat bridging**. The protocol 
 ## Features
 
 - ✅ **QQ official bots supported** (platform `qq`)
-- Satori protocol (WebSocket `/v1/events` for events, HTTP `/v1/message.create` for sending)
+- Satori protocol via the `palladium` plugin API for sending/receiving
 - Game → Group: player chat, join, leave
 - Group → Game: forward group messages into the server (optionally require a prefix)
 - Filter words: messages containing any keyword are not forwarded (both directions, case-insensitive by default)
@@ -19,7 +19,7 @@ A **MCDReforged** plugin for **Satori-based group-chat bridging**. The protocol 
 - Multiple groups: forward groups (game→group) and listen groups (group→game) are configured separately
 - Listen groups may define a custom display `name`, so `[GroupName]` looks clean in game
 - Only forward group messages into the game when players are online (requires `online_player_api`)
-- Auto-reconnect on disconnect, with a cap on consecutive retries to avoid wasting resources
+- Reconnect and automatic XML escaping are handled centrally by the `palladium` plugin
 
 ## Credits
 
@@ -30,15 +30,10 @@ The Satori server used during development and testing is provided by
 
 Install these MCDR plugins (e.g. `!!MCDR plugin install <id>` from the MCDR console):
 
+- `palladium`: provides the Satori connection and messaging API
 - `online_player_api`: provides `get_player_list()`
 
-Python dependency:
-
-```bash
-pip install websocket-client
-```
-
-> `requests` ships with MCDReforged; no separate install needed.
+> The `websocket-client` Python dependency is handled by the Palladium plugin.
 
 ## Install / Update
 
@@ -48,6 +43,7 @@ pip install websocket-client
 # install
 !!MCDR plugin install platinum
 # update to the latest version
+!!MCDR plugin install -U palladium
 !!MCDR plugin install -U platinum
 ```
 
@@ -55,21 +51,14 @@ pip install websocket-client
 
 On first load a commented default `config/platinum/config.yml` is generated; to update to the latest version run `!!MCDR plugin install -U platinum` — your config is preserved.
 
-## Satori connection
+## Satori connection (provided by Palladium)
 
-| Field | Description |
-| --- | --- |
-| `satori.host` / `satori.port` | Satori server address, default `127.0.0.1:5600` |
-| `satori.token` | Access token (`Authorization: Bearer <token>`), stored in plain text in `config.yml`; empty by default, falls back to env var `PLATINUM_SATORI_TOKEN` |
-| `satori.platform` | Bot platform (e.g. `qq`); empty = use the first login from READY |
-| `satori.self_id` | Bot self ID; empty = same as above |
-| `satori.secure` | Use `https / wss` |
-| `satori.reconnect_min_seconds` / `reconnect_max_seconds` | Reconnect backoff (seconds), lower / upper bounds of exponential backoff |
-| `satori.max_reconnect_times` | Max **consecutive** reconnect attempts, default `10`; when exceeded, reconnecting stops until the plugin is restarted (`<=0` = unlimited) |
+This plugin no longer connects to Satori directly. All connection parameters live in the
+**Palladium** plugin's `config/palladium/config.yml`: `host` / `port` / `token` / `platform` /
+`self_id` / `secure` and reconnect settings. See the Palladium docs.
 
-`token` is empty by default: fill it in `config.yml` or set `PLATINUM_SATORI_TOKEN`; with an empty token the plugin
-will not connect. `platform` / `self_id` may be left empty. The retry counter only increases for consecutive
-failures where no session was ever established; once a session connects, the counter resets.
+An empty `token` falls back to env var `PALLADIUM_SATORI_TOKEN`; if still empty, no connection is made.
+Empty `platform` / `self_id` use the first login account returned by READY.
 
 ## Group settings
 

@@ -6,14 +6,13 @@ from mcdreforged.api.all import Info, PluginServerInterface
 
 from platinum import config as config_module
 from platinum import utils
-from platinum.satori import SatoriClient
 
 
 class Bridge:
 	def __init__(self, server: PluginServerInterface):
 		self.server = server
 		self.cfg = config_module.config
-		self.client: Optional[SatoriClient] = None
+		self.palladium = None
 		self._group_name_cache = {}
 
 	# ---- 生命周期 ----
@@ -21,29 +20,32 @@ class Bridge:
 		if not self.cfg.enabled:
 			self.server.logger.info("[Platinum] enabled=false，插件不启用转发")
 			return
-		if not self.cfg.satori.token:
-			self.server.logger.warning(
-				"[Platinum] 未配置 Satori 令牌：请在 config.yml 的 satori.token 填写，"
-				"或设置环境变量 PLATINUM_SATORI_TOKEN，否则无法连接"
+		try:
+			self.palladium = self.server.get_plugin_instance("palladium")
+		except Exception as e:
+			self.server.logger.error(f"[Platinum] 获取 Palladium API 失败: {e}")
+			self.palladium = None
+		if self.palladium is None:
+			self.server.logger.error(
+				"[Platinum] 未找到 Palladium（钯）插件：请先安装 !!MCDR plugin install palladium，"
+				"然后 !!MCDR reload plugin 重载本插件"
 			)
 			return
 		try:
-			self.client = self._new_client()
-			self.client.start()
+			self.palladium.add_listener(self.on_satori_event)
 		except Exception as e:
-			self.server.logger.error(f"[Platinum] 启动 Satori 客户端失败: {e}")
-			self.client = None
+			self.server.logger.error(f"[Platinum] 注册 Satori 事件监听失败: {e}")
+			self.palladium = None
+			return
+		self.server.logger.info("[Platinum] 已连接 Palladium API，等待 Satori 事件")
 
 	def stop(self) -> None:
-		if self.client is not None:
+		if self.palladium is not None:
 			try:
-				self.client.stop()
+				self.palladium.remove_listener(self.on_satori_event)
 			except Exception:
 				pass
-			self.client = None
-
-	def _new_client(self) -> SatoriClient:
-		return SatoriClient(self.cfg.satori, self.on_satori_event, self.server.logger)
+			self.palladium = None
 
 	# ================= Satori -> 游戏 =================
 	def on_satori_event(self, event: dict) -> None:
@@ -139,9 +141,9 @@ class Bridge:
 		if not name or name == gid:
 			name = None
 		# 4) 通过 channel.get 查询真实群名（失败则回退 id）
-		if not name and self.client is not None:
+		if not name and self.palladium is not None:
 			try:
-				name = self.client.fetch_channel_name(gid)
+				name = self.palladium.fetch_channel_name(gid)
 			except Exception:
 				name = None
 		if name:
@@ -151,9 +153,9 @@ class Bridge:
 		return gid
 
 	def _is_self(self, sender_id: str) -> bool:
-		if self.client is None:
+		if self.palladium is None:
 			return False
-		me = self.client.self_id
+		me = self.palladium.self_id
 		return bool(me) and str(sender_id) == str(me)
 
 	# ================= 游戏 -> Satori =================
@@ -186,18 +188,10 @@ class Bridge:
 		self._send_to_forward_groups(out)
 
 	def _send_to_forward_groups(self, text: str) -> None:
-		if self.client is None or not text:
+		if self.palladium is None or not text:
 			return
-		if not getattr(self.client, "connected", False):
-			# 从未成功登录（platform/self_id 未知，READY 前）则无法发送，丢弃；
-			# 但若此前已登录过（缓存了 platform/self_id），即使 WS 瞬时断连仍可走 HTTP 发送，
-			# 避免聊天/加入/离开在重连间隙被误丢。
-			if not (self.client.platform and self.client.self_id):
-				if self.cfg.debug:
-					self.server.logger.info(f"[Platinum][debug] 尚未登录，丢弃 游戏->群 转发: {text[:80]!r}")
-				return
 		for group_id in self.cfg.forward_groups:
-			self.client.send_message(group_id, text)
+			self.palladium.send_message(group_id, text)
 
 	# ================= 共用判断 =================
 	def _in_groups(self, candidates: List[Optional[str]], groups: List[str]) -> bool:
