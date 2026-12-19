@@ -14,6 +14,9 @@ class Bridge:
 		self.cfg = config_module.config
 		self.palladium = None
 		self._group_name_cache = {}
+		self._listen_group_ids = set()
+		self._filter_words: list = []
+		self._filter_words_lower: list = []
 
 	# ---- 生命周期 ----
 	def start(self) -> None:
@@ -48,6 +51,13 @@ class Bridge:
 			self.palladium = None
 			return
 		self.server.logger.info("[Platinum] 已连接 Palladium API，等待 Satori 事件")
+		self.apply_runtime_config()
+
+	def apply_runtime_config(self) -> None:
+		"""缓存热路径所需派生数据，避免每条消息重复构造。"""
+		self._listen_group_ids = {str(g) for g in (self.cfg.listen_groups or [])}
+		self._filter_words = [str(w) for w in (self.cfg.filter_words or []) if w]
+		self._filter_words_lower = [str(w).lower() for w in (self.cfg.filter_words or []) if w]
 
 	def stop(self) -> None:
 		if self.palladium is not None:
@@ -56,6 +66,7 @@ class Bridge:
 			except Exception:
 				pass
 			self.palladium = None
+		self._group_name_cache.clear()
 
 	# ================= Satori -> 游戏 =================
 	def on_satori_event(self, event: dict) -> None:
@@ -72,7 +83,9 @@ class Bridge:
 		guild_id = utils.event_guild_id(event)
 		sender_name, sender_id = utils.event_sender(event)
 		text = utils.message_to_text(message)
-		in_listen = self._in_groups([channel_id, guild_id], self.cfg.listen_groups)
+		in_listen = (channel_id in self._listen_group_ids) or (guild_id in self._listen_group_ids)
+		if in_listen and self.palladium is not None and (channel_id or guild_id):
+			self.palladium.prefetch_channel_name(str(channel_id or guild_id))
 		verbose = bool(self.cfg.debug) or in_listen
 
 		def log(reason: str) -> None:
@@ -205,22 +218,21 @@ class Bridge:
 
 	# ================= 共用判断 =================
 	def _in_groups(self, candidates: List[Optional[str]], groups: List[str]) -> bool:
-		if not groups:
-			return False
 		wanted = {str(g) for g in groups}
+		if not wanted:
+			return False
 		for c in candidates:
 			if c is not None and str(c) in wanted:
 				return True
 		return False
 
 	def _is_filtered(self, text: str) -> bool:
-		words = self.cfg.filter_words or []
-		if not words or not text:
+		if not self._filter_words_lower or not text:
 			return False
 		if self.cfg.filter_case_sensitive:
-			return any(w and w in text for w in words)
+			return any(word in text for word in self._filter_words)
 		low = text.lower()
-		return any(w and w.lower() in low for w in words)
+		return any(word in low for word in self._filter_words_lower)
 
 	def _online_players(self) -> List[str]:
 		try:

@@ -269,6 +269,23 @@ def test_bridge_uses_get_plugin_instance_then_get_api():
 	assert bridge2.palladium is None
 
 
+def test_runtime_cache():
+	# 派生缓存：热路径不再每条消息重复构造 set / 小写词表
+	from types import SimpleNamespace
+	from platinum.bridge import Bridge
+
+	cfgmod.config.enabled = True
+	cfgmod.config.listen_groups = ["G1", "G2"]
+	cfgmod.config.filter_words = ["fuck", "操"]
+	cfgmod.config.filter_case_sensitive = False
+	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
+	bridge = Bridge(SimpleNamespace(logger=fake_logger))
+	bridge.apply_runtime_config()
+	assert bridge._listen_group_ids == {"G1", "G2"}
+	assert bridge._filter_words_lower == ["fuck", "操"]
+	assert bridge._is_filtered("FUCK you") is True
+
+
 if __name__ == "__main__":
 	test_utils()
 	test_default_yaml()
@@ -281,4 +298,5 @@ if __name__ == "__main__":
 	test_event_signatures()
 	test_send_via_palladium_api()
 	test_bridge_uses_get_plugin_instance_then_get_api()
+	test_runtime_cache()
 	print("all pure tests passed")

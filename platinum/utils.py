@@ -6,16 +6,19 @@ Satori 消息 content 为 XML 片段，元素在 ``elements`` 数组中；这里
 
 import html
 import re
-import unicodedata
 from typing import Any, Mapping, Optional
 
 COLOR_CODE_RE = re.compile(r"\u00a7.")
 _TAG_RE = re.compile(r"<[^>]*>")
 _PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
-
-# 常见不可见字符：Hangul 填充符 / 盲文空白 等
-_FILLER_CHARS = {"\u115f", "\u1160", "\u3164", "\uffa0", "\u2800"}
-
+# Cf/Cc 不可见字符与 Hangul 填充符：昵称里的 RLI/LRI 等会让 MC 显示成方块
+_INVISIBLE_RE = re.compile(
+	r"[\u115f\u1160\u3164\uffa0\u2800"
+	r"\u0000-\u001f\u007f-\u009f"
+	r"\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2"
+	r"\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f"
+	r"\ufeff\ufff9-\ufffb]"
+)
 
 def strip_color(text: str) -> str:
 	"""去掉 Minecraft 的 § 颜色/格式符号。"""
@@ -34,14 +37,7 @@ def sanitize_display(text: str) -> str:
 	"""
 	if not text:
 		return ""
-	out = []
-	for ch in str(text):
-		if ch in _FILLER_CHARS:
-			continue
-		if unicodedata.category(ch) in ("Cf", "Cc"):
-			continue
-		out.append(ch)
-	return "".join(out).strip()
+	return _INVISIBLE_RE.sub("", str(text)).strip()
 
 
 def render(template: str, mapping: Mapping[str, Any]) -> str:
