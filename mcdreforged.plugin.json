@@ -1,6 +1,6 @@
 {
 	"id": "platinum",
-	"version": "26.12.20",
+	"version": "26.12.21",
 	"name": "Platinum",
 	"description": {
 		"zh_cn": "铂 — 群服互联：调用 Palladium 的 Satori API，在 Minecraft 服务器与群聊之间双向转发消息，支持过滤词、消息格式、转发前缀、多群分别监听/转发。",
