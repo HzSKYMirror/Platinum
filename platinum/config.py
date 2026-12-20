@@ -233,9 +233,9 @@ def load_config(server: PluginServerInterface) -> Config:
 		try:
 			path.parent.mkdir(parents=True, exist_ok=True)
 			path.write_text(build_default_yaml(), encoding="utf-8")
-			server.logger.info(f"[Platinum] 已生成默认配置: {path}")
+			server.logger.debug(f"已生成默认配置: {path}")
 		except Exception as e:
-			server.logger.error(f"[Platinum] 写入默认配置失败 {path}: {e}")
+			server.logger.error(f"写入默认配置失败 {path}: {e}")
 
 	# 自动补齐缺失字段（保留原文件已有注释与取值）
 	try:
@@ -246,10 +246,10 @@ def load_config(server: PluginServerInterface) -> Config:
 		if fixed != raw:
 			path.write_text(fixed, encoding="utf-8")
 			raw = fixed
-			server.logger.info("[Platinum] 已修正 group 列表写法（去空[]/补群ID冒号）")
+			server.logger.debug("已修正 group 列表写法（去空[]/补群ID冒号）")
 		_fill_missing_into_file(path, raw, server)
 	except Exception as e:
-		server.logger.warning(f"[Platinum] 补齐配置字段失败(忽略): {e}")
+		server.logger.warning(f"补齐配置字段失败(忽略): {e}")
 
 	try:
 		data = _load_yaml(path.read_text(encoding="utf-8")) or {}
@@ -264,10 +264,13 @@ def load_config(server: PluginServerInterface) -> Config:
 				data["debug"] = data.get("debug_events")
 			data.pop("debug_events", None)
 		cfg = Config.deserialize(data)
-		server.logger.info(f"[Platinum] 配置已加载: {path}")
+		if cfg.debug:
+			server.logger.info(f"配置已加载: {path}")
+		else:
+			server.logger.debug(f"配置已加载: {path}")
 		return cfg
 	except Exception as e:
-		server.logger.error(f"[Platinum] 读取配置失败，使用内存默认值: {e}")
+		server.logger.error(f"读取配置失败，使用内存默认值: {e}")
 		return Config()
 
 
@@ -335,7 +338,10 @@ def _fill_missing_into_file(path: Path, raw: str, server: PluginServerInterface)
 		buf = StringIO()
 		yaml_rt.dump(root, buf)
 		path.write_text(buf.getvalue(), encoding="utf-8")
-		server.logger.info(f"[Platinum] 已为配置补齐新增字段: {path}")
+		if bool(root.get("debug", False)):
+			server.logger.info(f"已为配置补齐新增字段: {path}")
+		else:
+			server.logger.debug(f"已为配置补齐新增字段: {path}")
 
 
 def _clean_groups(values) -> List[str]:

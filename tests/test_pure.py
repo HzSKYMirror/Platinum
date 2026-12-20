@@ -181,7 +181,7 @@ def test_info_command_filter():
 	cfgmod.config.filter_words = []
 	cfgmod.config.format.game_to_group = "<{player}> {message}"
 
-	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
+	fake_logger = SimpleNamespace(debug=lambda *a: None, info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
 	bridge = Bridge(SimpleNamespace(logger=fake_logger))
 	sent = []
 	bridge._send_to_forward_groups = lambda text: sent.append(text)
@@ -220,7 +220,7 @@ def test_send_via_palladium_api():
 	cfgmod.config.enabled = True
 	cfgmod.config.forward_groups = ["G1"]
 	cfgmod.config.debug = False
-	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
+	fake_logger = SimpleNamespace(debug=lambda *a: None, info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
 	bridge = Bridge(SimpleNamespace(logger=fake_logger))
 
 	class FakePalladium:
@@ -242,7 +242,7 @@ def test_bridge_uses_get_plugin_instance_then_get_api():
 	from platinum.bridge import Bridge
 
 	cfgmod.config.enabled = True
-	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
+	fake_logger = SimpleNamespace(debug=lambda *a: None, info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
 	server = SimpleNamespace(logger=fake_logger)
 
 	class FakeAPI:
@@ -278,7 +278,7 @@ def test_runtime_cache():
 	cfgmod.config.listen_groups = ["G1", "G2"]
 	cfgmod.config.filter_words = ["fuck", "操"]
 	cfgmod.config.filter_case_sensitive = False
-	fake_logger = SimpleNamespace(info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
+	fake_logger = SimpleNamespace(debug=lambda *a: None, info=lambda *a: None, warning=lambda *a: None, error=lambda *a: None)
 	bridge = Bridge(SimpleNamespace(logger=fake_logger))
 	bridge.apply_runtime_config()
 	assert bridge._listen_group_ids == {"G1", "G2"}

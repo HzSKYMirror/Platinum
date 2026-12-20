@@ -19,39 +19,42 @@ class Bridge:
 		self._filter_words_lower: list = []
 
 	# ---- 生命周期 ----
-	def start(self) -> None:
+	def start(self) -> bool:
 		if not self.cfg.enabled:
-			self.server.logger.info("[Platinum] enabled=false，插件不启用转发")
-			return
+			return False
 		try:
 			palladium_module = self.server.get_plugin_instance("palladium")
 		except Exception as e:
-			self.server.logger.error(f"[Platinum] 获取 Palladium API 失败: {e}")
+			self.server.logger.error(f"获取 Palladium API 失败: {e}")
 			self.palladium = None
-			return
+			return False
 		if palladium_module is None:
 			self.server.logger.error(
-				"[Platinum] 未找到 Palladium（钯）插件：请先安装 !!MCDR plugin install palladium，"
+				"未找到 Palladium（钯）插件：请先安装 !!MCDR plugin install palladium，"
 				"然后 !!MCDR reload plugin 重载本插件"
 			)
-			return
+			return False
 		try:
 			self.palladium = palladium_module.get_api()
 		except Exception as e:
-			self.server.logger.error(f"[Platinum] Palladium 插件未提供 get_api(): {e}")
+			self.server.logger.error(f"Palladium 插件未提供 get_api(): {e}")
 			self.palladium = None
-			return
+			return False
 		if self.palladium is None:
-			self.server.logger.error("[Platinum] Palladium API 尚未就绪，请重载 Platinum")
-			return
+			self.server.logger.error("Palladium API 尚未就绪，请重载 Platinum")
+			return False
 		try:
 			self.palladium.add_listener(self.on_satori_event)
 		except Exception as e:
-			self.server.logger.error(f"[Platinum] 注册 Satori 事件监听失败: {e}")
+			self.server.logger.error(f"注册 Satori 事件监听失败: {e}")
 			self.palladium = None
-			return
-		self.server.logger.info("[Platinum] 已连接 Palladium API，等待 Satori 事件")
+			return False
+		if self.cfg.debug:
+			self.server.logger.info("已连接 Palladium API，等待 Satori 事件")
+		else:
+			self.server.logger.debug("已连接 Palladium API，等待 Satori 事件")
 		self.apply_runtime_config()
+		return True
 
 	def apply_runtime_config(self) -> None:
 		"""缓存热路径所需派生数据，避免每条消息重复构造。"""
@@ -86,16 +89,16 @@ class Bridge:
 		in_listen = (channel_id in self._listen_group_ids) or (guild_id in self._listen_group_ids)
 		if in_listen and self.palladium is not None and (channel_id or guild_id):
 			self.palladium.prefetch_channel_name(str(channel_id or guild_id))
-		verbose = bool(self.cfg.debug) or in_listen
+		verbose = bool(self.cfg.debug)
 
 		def log(reason: str) -> None:
 			if verbose:
-				self.server.logger.info(f"[Platinum] {reason}")
+				self.server.logger.info(reason)
 
 		if verbose:
 			elems = [e.get("type") for e in (message.get("elements") or []) if isinstance(e, dict)]
 			self.server.logger.info(
-				f"[Platinum] 收到群消息 channel={channel_id} guild={guild_id} "
+				f"收到群消息 channel={channel_id} guild={guild_id} "
 				f"sender={sender_name}({sender_id}) text={text[:60]!r} listen={self.cfg.listen_groups} elems={elems}"
 			)
 
