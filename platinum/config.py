@@ -41,8 +41,8 @@ class Config(Serializable):
 	# 群设置：forward_groups=游戏->群目标；listen_groups=群->游戏来源，可分别设置
 	# 用 List[Any] 以兼容用户填裸数字群号（如 123456789），运行时统一转字符串
 	# listen_groups 支持每个群ID下带一个 name（自定义群显示名），见模板说明
-	forward_groups: List[Any] = []
-	listen_groups: List[Any] = []
+	forward_groups: Any = []
+	listen_groups: Any = []
 	# 群名映射（内部/兼容用）：群 openid -> 显示名。
 	# 正常无需手填：name 直接写在 listen_groups 对应群项下即可；此字段仅为兼容旧配置保留。
 	group_names: Any = []
@@ -244,20 +244,21 @@ def load_config(server: PluginServerInterface) -> Config:
 		# 1) `listen_groups: []` 后接块列表项  2) `- 群ID` 后换行写 `name:`（缺冒号）
 		fixed = _fix_broken_listen_items(_fix_empty_flow_before_block(raw))
 		if fixed != raw:
+			_load_yaml(fixed)
 			path.write_text(fixed, encoding="utf-8")
 			raw = fixed
 			server.logger.debug("已修正 group 列表写法（去空[]/补群ID冒号）")
 		_fill_missing_into_file(path, raw, server)
 	except Exception as e:
-		server.logger.warning(f"补齐配置字段失败(忽略): {e}")
+		server.logger.warning(f"补齐配置字段失败 {path} ({type(e).__name__})")
 
 	try:
 		data = _load_yaml(path.read_text(encoding="utf-8")) or {}
 		if isinstance(data, dict):
 			# 空块写法 `forward_groups:` / `listen_groups:` 解析为 None，归一成空列表
-			for _k in ("forward_groups", "listen_groups"):
-				if data.get(_k) is None:
-					data[_k] = []
+			for key in ("forward_groups", "listen_groups", "filter_words"):
+				if key in data and data[key] is None:
+					data[key] = []
 		# 兼容旧字段 debug_events -> debug
 		if isinstance(data, dict) and "debug_events" in data:
 			if "debug" not in data:
@@ -270,8 +271,8 @@ def load_config(server: PluginServerInterface) -> Config:
 			server.logger.debug(f"配置已加载: {path}")
 		return cfg
 	except Exception as e:
-		server.logger.error(f"读取配置失败，使用内存默认值: {e}")
-		return Config()
+		server.logger.error(f"读取配置失败 {path} ({type(e).__name__})，已禁用转发")
+		return Config.deserialize({"enabled": False})
 
 
 def _fill_missing(target: dict, reference: dict) -> bool:
@@ -322,10 +323,6 @@ def _fill_missing_into_file(path: Path, raw: str, server: PluginServerInterface)
 			migrated = True
 	if isinstance(root.get("format"), dict) and "death" in root["format"]:
 		del root["format"]["death"]
-		migrated = True
-	# filter_words 为空（用户从未自定义）时填入新默认关键词
-	if "filter_words" in root and isinstance(root["filter_words"], (list, tuple)) and len(root["filter_words"]) == 0:
-		root["filter_words"] = list(Config().filter_words)
 		migrated = True
 	# 把 debug 摆到 enabled 之后的第二位（用户要求放最上面）
 	if "debug" in root and "enabled" in root and hasattr(root, "insert"):

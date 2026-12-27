@@ -37,7 +37,7 @@ def sanitize_display(text: str) -> str:
 	"""
 	if not text:
 		return ""
-	return _INVISIBLE_RE.sub("", str(text)).strip()
+	return strip_color(_INVISIBLE_RE.sub("", str(text))).strip()
 
 
 def render(template: str, mapping: Mapping[str, Any]) -> str:
@@ -103,28 +103,22 @@ def _pick(mapping: Any, *keys: str) -> Optional[Any]:
 	return None
 
 
-def event_channel_id(event: Mapping[str, Any]) -> Optional[str]:
+def _event_field(event: Mapping[str, Any], section: str, field: str) -> Optional[str]:
 	msg = event.get("message") or {}
-	channel = None
-	if isinstance(msg, Mapping) and isinstance(msg.get("channel"), Mapping):
-		channel = msg.get("channel")
-	elif isinstance(event.get("channel"), Mapping):
-		channel = event.get("channel")
-	if isinstance(channel, Mapping) and channel.get("id") is not None:
-		return str(channel.get("id"))
+	for source in (msg, event):
+		if isinstance(source, Mapping):
+			value = _pick(source.get(section), field)
+			if value is not None:
+				return str(value)
 	return None
+
+
+def event_channel_id(event: Mapping[str, Any]) -> Optional[str]:
+	return _event_field(event, "channel", "id")
 
 
 def event_guild_id(event: Mapping[str, Any]) -> Optional[str]:
-	msg = event.get("message") or {}
-	guild = None
-	if isinstance(msg, Mapping) and isinstance(msg.get("guild"), Mapping):
-		guild = msg.get("guild")
-	elif isinstance(event.get("guild"), Mapping):
-		guild = event.get("guild")
-	if isinstance(guild, Mapping) and guild.get("id") is not None:
-		return str(guild.get("id"))
-	return None
+	return _event_field(event, "guild", "id")
 
 
 def event_sender(event: Mapping[str, Any]):
@@ -143,21 +137,14 @@ def event_sender(event: Mapping[str, Any]):
 	if not isinstance(user, Mapping):
 		user = {}
 	name = _pick(member, "nick", "name") or _pick(user, "nick", "name")
-	uid = user.get("id")
+	uid = _event_field(event, "user", "id") or _pick(member.get("user"), "id")
 	if name is None and uid is not None:
 		name = str(uid)
 	return (str(name) if name is not None else "未知"), (str(uid) if uid is not None else "")
 
 
 def event_group_name(event: Mapping[str, Any]) -> str:
-	msg = event.get("message") or {}
-	guild = msg.get("guild") if isinstance(msg, Mapping) else None
-	if not isinstance(guild, Mapping):
-		guild = event.get("guild") if isinstance(event.get("guild"), Mapping) else {}
-	channel = msg.get("channel") if isinstance(msg, Mapping) else None
-	if not isinstance(channel, Mapping):
-		channel = event.get("channel") if isinstance(event.get("channel"), Mapping) else {}
-	name = _pick(guild, "name") or _pick(channel, "name")
+	name = _event_field(event, "guild", "name") or _event_field(event, "channel", "name")
 	if name:
 		return str(name)
 	return str(event_guild_id(event) or event_channel_id(event) or "")

@@ -286,7 +286,94 @@ def test_runtime_cache():
 	assert bridge._is_filtered("FUCK you") is True
 
 
+def test_load_mapping_and_empty_filter():
+	from pathlib import Path
+	from tempfile import TemporaryDirectory
+	from unittest.mock import Mock
+
+	with TemporaryDirectory() as folder:
+		server = Mock()
+		server.get_data_folder.return_value = folder
+		path = Path(folder, "config.yml")
+		path.write_text('listen_groups: {42: "大厅"}\nforward_groups: [42, "42"]\nfilter_words: []\n', encoding="utf-8")
+		for _ in range(2):
+			cfgmod.apply_config(cfgmod.load_config(server))
+			assert cfgmod.config.forward_groups == cfgmod.config.listen_groups == ["42"]
+			assert cfgmod.config.group_names == {"42": "大厅"}
+			assert cfgmod.config.filter_words == []
+
+
+def test_bridge_event_filter_and_order():
+	import queue
+	import threading
+	from unittest.mock import Mock
+	from platinum.bridge import Bridge
+
+	cfgmod.apply_config(cfgmod.Config.deserialize({
+		"listen_groups": [{"G": {"name": "大厅"}}, "B"],
+		"filter_words": ["blocked"], "group_to_game_prefix": "#",
+	}))
+	server = Mock()
+	api = Mock(self_id="bot")
+	server.get_plugin_instance.return_value.get_api.return_value = api
+	server.get_plugin_instance.return_value.get_player_list.return_value = ["Steve"]
+	server.is_server_startup.return_value = True
+	outputs = queue.Queue()
+	server.say.side_effect = outputs.put
+	bridge = Bridge(server)
+	assert bridge.start()
+	caller = threading.get_ident()
+	lookups = []
+
+	def lookup(gid):
+		lookups.append((gid, threading.get_ident()))
+		return "查询群"
+
+	api.fetch_channel_name.side_effect = lookup
+
+	def receive(content, sender="alice", guild="G", channel="C"):
+		bridge.on_satori_event({
+			"type": "message-created", "channel": {"id": channel}, "guild": {"id": guild},
+			"login": {"user": {"id": "other-bot"}}, "user": {"id": sender},
+			"message": {"user": {"name": "§1Alice"}, "channel": {}, "content": content},
+		})
+
+	try:
+		receive("no prefix")
+		receive("#bl§1O\u200bCKED")
+		receive("#hi", sender="bot")
+		receive("#hi", sender="other-bot")
+		receive("#hi", guild="unknown")
+		server.get_plugin_instance.return_value.get_player_list.return_value = []
+		receive("#offline")
+		server.get_plugin_instance.return_value.get_player_list.return_value = ["Steve"]
+		receive("# §ahi")
+		receive("# second", guild="B", channel="B")
+		assert outputs.get(timeout=2) == "[大厅] Alice: hi"
+		assert outputs.get(timeout=2) == "[查询群] Alice: second"
+		assert len(lookups) == 1 and lookups[0][0] == "B" and lookups[0][1] != caller
+	finally:
+		bridge.stop()
+	assert bridge._inbox is None
+
+
+def test_commands_and_filters_after_cleanup():
+	from unittest.mock import Mock
+	from platinum.bridge import Bridge
+
+	cfgmod.apply_config(cfgmod.Config.deserialize({"filter_words": ["blocked"], "forward_groups": ["G"]}))
+	bridge = Bridge(Mock())
+	bridge.apply_runtime_config()
+	bridge.palladium = Mock()
+	for content in (" §a!!help", "\u200b/log", "bl§focked", "§a", "§bhello"):
+		bridge.on_info(bridge.server, Mock(content=content, is_player=True, player="Steve"))
+	bridge.palladium.send_message.assert_called_once_with("G", "<Steve> hello")
+
+
 if __name__ == "__main__":
+	test_load_mapping_and_empty_filter()
+	test_bridge_event_filter_and_order()
+	test_commands_and_filters_after_cleanup()
 	test_utils()
 	test_default_yaml()
 	test_new_defaults()
