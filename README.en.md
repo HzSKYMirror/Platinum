@@ -123,7 +123,7 @@ The group ID must be followed by a colon (`FDEE...:`) and then an indented `name
 
 ## Filters
 
-- `filter_words`: messages containing any keyword are not forwarded (both directions). The first generated config contains a set of built-in default filter words; edit the list as needed.
+- `filter_words`: messages containing any keyword are not forwarded (both directions). The first generated config contains a set of built-in default filter words; set `filter_words` to `[]` to clear the list.
 - Filtering is **always case-insensitive**; there is no separate toggle
 
 ## Message format
